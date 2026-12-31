@@ -2,6 +2,10 @@
 
 © 2026 Сашо Ламбрев Николов — VISION AIgent
 
+## 1.2.3 — 31.12.2026
+- Четене на глас: гласът пропуска Markdown форматирането, кавичките, емоджитата и декоративните символи. Текстът на екрана остава непроменен.
+- Text-to-speech: spoken replies omit Markdown formatting, quotation marks, emoji, and decorative symbols. Displayed text remains unchanged.
+
 ## 1.2.2 — 31.12.2026
 - Лично за всеки потребител: премахнати са останалите имена на създателя и неговите компютри от интерфейса и описанията. Добавена е незадължителна настройка „Вашето име“; заглавието показва текущия компютър.
 - Personal for every user: removed remaining creator and machine names from the interface and tool descriptions. Added an optional "Your name" setting; the header shows the current computer.

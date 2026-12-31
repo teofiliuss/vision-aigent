@@ -70,27 +70,223 @@ _LOCKS_GUARD = threading.Lock()
 
 
 # ------------------------------------------------------------------ text
+_SPEECH_URL = re.compile(r"(?:(?:https?://|ftp://|www\.)[^\s<>\"'«»„“”]+)", re.I)
+_SPEECH_LINK_END = r"\(((?:[^()\n]|\([^()\n]*\))*)\)"
+_SPEECH_QUOTES = set("\"'«»‘’‚‛“”„‟‹›＂＇《》〈〉「」『』")
+_SPEECH_DECOR = set("*`~#|_\\^•·▪▫‣◦⁃∙⋅○●□■◇◆→⇒➔➜➤➢☆★✦✧✓✔✕✖✗✘❤♥♡")
+_SPEECH_KEEP_SYMBOLS = set("°+-=<>−×÷≤≥≠±≈%")
+
+
+def _speech_url(m: re.Match) -> str:
+    url = m.group(0)
+    tail = ""
+    while url and url[-1] in ".,;:!?)]}":
+        if url[-1] == ")" and url.count("(") >= url.count(")"):
+            break
+        tail = url[-1] + tail
+        url = url[:-1]
+    return " връзка " + tail
+
+
+def _speech_code_blocks(t: str) -> str:
+    fence = re.compile(r"`{3,}|~{3,}")
+    out = []
+    pos = 0
+    while True:
+        start = fence.search(t, pos)
+        if not start:
+            out.append(t[pos:])
+            break
+        marker = start.group(0)
+        out.append(t[pos:start.start()])
+        close = re.compile(re.escape(marker[0]) + "{" + str(len(marker)) + r",}").search(t, start.end())
+        out.append("\nкод.\n")
+        if not close:
+            break
+        pos = close.end()
+    return "".join(out)
+
+
+def sanitize_speech(text: str) -> str:
+    """Prepare a separate copy of a message for speech; never alter displayed text."""
+    import html
+    import unicodedata
+
+    t = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
+    t = t.replace("\u2028", "\n").replace("\u2029", "\n")
+    t = _speech_code_blocks(t)
+    t = html.unescape(t) if re.search(r"&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);", t) else t
+    t = re.sub(r"<!--.*?-->", " ", t, flags=re.S)
+
+    # Inline code: keep the contents.
+    t = re.sub(r"(`+)(.+?)\1", lambda m: m.group(2), t, flags=re.S)
+
+    # HTML formatting and line breaks.
+    t = re.sub(r"<\s*(?:br\s*/?|/(?:p|div|li|h[1-6]|tr|blockquote|ul|ol))\s*>", "\n", t, flags=re.I)
+    t = re.sub(r"<\s*/?\s*(?:p|div|li|h[1-6]|tr|td|th|table|ul|ol|blockquote|b|strong|i|em|u|s|del|code|pre|span|a|img|details|summary|sub|sup|hr)(?:\s+[^<>]*?)?\s*/?>", " ", t, flags=re.I)
+
+    # Reference definitions, images and links.
+    t = re.sub(r"(?m)^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*\S+.*$", "", t)
+    def image(m):
+        alt = m.group(1).strip()
+        return " " + (alt if alt and not _SPEECH_URL.fullmatch(alt) else "") + " "
+    t = re.sub(r"!\[([^\]\n]*)\]" + _SPEECH_LINK_END, image, t)
+    t = re.sub(r"!\[([^\]\n]*)\]\[[^\]\n]*\]", image, t)
+
+    def link(m):
+        label = m.group(1).strip()
+        if _SPEECH_URL.fullmatch(label):
+            return " връзка "
+        return label
+    t = re.sub(r"\[((?:[^\[\]\n]|\[[^\]\n]*\])+)\]" + _SPEECH_LINK_END, link, t)
+    t = re.sub(r"\[([^\]\n]+)\]\[[^\]\n]*\]", lambda m: m.group(1), t)
+    t = re.sub(r"<(?:https?://|ftp://|www\.)[^>\n]+>", " връзка ", t, flags=re.I)
+    t = _SPEECH_URL.sub(_speech_url, t)
+    t = re.sub(r"(?i)(?<![\w@./-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|bg|eu|io|ai|dev|app|info|ru|uk|de|gg|me|co)(?![\w@-])(?:/[^\s<>)]*)?", _speech_url, t)
+
+    # Escaped Markdown punctuation.
+    t = re.sub(r"\\([\\`*_{}\[\]()#+\-.!>|~])", r"\1", t)
+
+    lines = []
+    raw_lines = t.split("\n")
+    for i, line in enumerate(raw_lines):
+        s = line.strip()
+        if not s:
+            continue
+        # Horizontal rules and setext heading underlines.
+        if re.fullmatch(r"(?:[-*_=]\s*){3,}", s) or re.fullmatch(r"[─━═┄┈_·•*#~\- ]{3,}", s):
+            continue
+        # Table separator rows.
+        if "|" in s and re.fullmatch(r"[\s|:\-]+", s) and "-" in s:
+            continue
+
+        s = re.sub(r"^(?:>[ \t]*)+", "", s)
+        s = re.sub(r"^#{1,6}(?:[ \t]+|$)", "", s)
+        s = re.sub(r"[ \t]+#+[ \t]*$", "", s) if line.lstrip().startswith("#") else s
+        for _ in range(3):
+            before = s
+            s = re.sub(r"^(?:>[ \t]*)+", "", s)
+            s = re.sub(r"^[-*+•·▪▫‣◦⁃●○■□◆◇►▶➤➢]\s+", "", s)
+            s = re.sub(r"^(?:[•▪▫‣◦⁃●◆►])\s*", "", s)
+            s = re.sub(r"^\[(?: |x|X)\][ \t]*", "", s)
+            s = re.sub(r"^(\d+[.)])[ \t]*\r?", r"\1 ", s)
+            if s == before:
+                break
+
+        if "|" in s:
+            cells = re.split(r"(?<!\\)\|", s.strip().strip("|"))
+            s = ", ".join(c.strip() for c in cells if c.strip())
+        if s:
+            lines.append(s)
+    t = "\n".join(lines)
+
+    # Emphasis. Underscores inside identifiers separate words rather than joining them.
+    t = re.sub(r"(?<!\w)(_{1,3})(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", t, flags=re.S)
+    t = re.sub(r"~~(.+?)~~", r"\1", t, flags=re.S)
+    t = re.sub(r"~~", "", t)
+    t = re.sub(r"(?<=\w)_+(?=\w)", " ", t)
+    t = t.replace("*", "").replace("`", "")
+
+    # Preserve apostrophes inside words (English contractions, names).
+    out = []
+    chars = t
+    for i, c in enumerate(chars):
+        cp = ord(c)
+        cat = unicodedata.category(c)
+        if c == "\n":
+            out.append(c)
+            continue
+        if c in "'’ʼ":
+            prev = chars[i - 1] if i else ""
+            nxt = chars[i + 1] if i + 1 < len(chars) else ""
+            if prev and nxt and unicodedata.category(prev)[0] == "L" and unicodedata.category(nxt)[0] == "L":
+                out.append(c)
+            continue
+        if c in _SPEECH_QUOTES:
+            continue
+        if c.isspace():
+            out.append(" ")
+            continue
+        if c in "ℹ‼⁉":
+            if c == "‼":
+                out.append("!!")
+            elif c == "⁉":
+                out.append("!?")
+            continue
+        if c in _SPEECH_KEEP_SYMBOLS or cat == "Sc":
+            out.append(c)
+            continue
+        # Keycaps retain their digits; remove only the enclosing mark and emoji selectors.
+        if cp in (0x20E3, 0x200D, 0x200C, 0x200B, 0x2060, 0xFEFF, 0x00AD) or 0xFE00 <= cp <= 0xFE0F or 0xE0000 <= cp <= 0xE01EF:
+            # Zero-width non-joiner can be meaningful in Persian and Indic scripts.
+            if cp == 0x200C:
+                prev = chars[i - 1] if i else ""
+                nxt = chars[i + 1] if i + 1 < len(chars) else ""
+                if prev and nxt and unicodedata.category(prev)[0] in "LM" and unicodedata.category(nxt)[0] in "LM":
+                    out.append(c)
+            continue
+        if c in _SPEECH_DECOR:
+            out.append(" " if c in "•·▪▫‣◦⁃∙⋅■□◆◇→⇒" else "")
+            continue
+        if cat[0] in "LN":
+            out.append(c)
+            continue
+        if cat[0] == "M":
+            if cat == "Me" or 0x1F3FB <= cp <= 0x1F3FF:
+                continue
+            out.append(c)
+            continue
+        if cat[0] in "SC":
+            out.append(" ")
+            continue
+        if cat[0] == "P":
+            # Keep ordinary punctuation, including punctuation from other languages.
+            if c in ".,;:!?…()[]/\\@&-–—،؛؟。、，．；：！？（）【】¿¡־׃۔।॥":
+                out.append(c if c not in "[]【】" else ("(" if c in "[【" else ")"))
+            else:
+                out.append(" ")
+            continue
+        out.append(" ")
+    t = "".join(out)
+
+    spoken = []
+    for line in t.split("\n"):
+        s = re.sub(r"[^\S\n]+", " ", line).strip()
+        s = re.sub(r"\(\s*\)", "", s)
+        s = re.sub(r"\(\s+", "(", s)
+        s = re.sub(r"\s+\)", ")", s)
+        s = re.sub(r"\s+([.,;:!?…])", r"\1", s)
+        s = re.sub(r",(?:\s*,)+", ",", s)
+        s = re.sub(r"^[,;]\s*", "", s).strip()
+        if not s or not any(unicodedata.category(c)[0] in "LN" or unicodedata.category(c) == "Sc" or c in "%°" for c in s):
+            continue
+        spoken.append(s)
+
+    result = ""
+    for s in spoken:
+        if result:
+            end = result.rstrip(")")
+            if end and end[-1] in ".!?,;:…。！？؟،、；：":
+                result += " "
+            else:
+                result += ". "
+        result += s
+    return re.sub(r"\s+", " ", result).strip()
+
+
+def _has_speech(t: str) -> bool:
+    import unicodedata
+    return any(unicodedata.category(c)[0] in "LN" for c in t)
+
+
 def clean_text(text: str, limit: int = 2500) -> str:
-    t = str(text or "")
-    t = re.sub(r"```.*?```", " (тук има код — пропускам го) ", t, flags=re.S)
-    t = re.sub(r"`([^`]*)`", r"\1", t)
-    t = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", t)
-    t = re.sub(r"\[([^\]]+)\]\((?:[^)]*)\)", r"\1", t)
-    t = re.sub(r"https?://\S+", " (линк) ", t)
-    t = re.sub(r"^\s{0,3}#{1,6}\s*", "", t, flags=re.M)
-    t = re.sub(r"^\s*[-*+]\s+", "", t, flags=re.M)
-    t = re.sub(r"^\s*>\s?", "", t, flags=re.M)
-    t = re.sub(r"\|", " ", t)
-    t = re.sub(r"^[\s:-]{3,}$", "", t, flags=re.M)
-    t = re.sub(r"(\*\*|__|\*|_|~~)(?=\S)(.+?)(?<=\S)\1", r"\2", t)
-    t = t.replace("*", "").replace("#", "")
-    t = re.sub(r"[ \t]+", " ", t)
-    t = re.sub(r"\n{2,}", "\n", t).strip()
+    t = sanitize_speech(text)
     if len(t) > limit:
         cut = t[:limit]
         p = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "), cut.rfind("\n"))
         t = (cut[:p + 1] if p > limit * 0.5 else cut) + " … Останалото е в текста, сър."
     return t
+
 
 
 # ------------------------------------------------------------------ cache
@@ -167,6 +363,9 @@ def _blocked(model: str) -> bool:
 
 
 def gemini_tts(text: str, voice: str, style: str) -> tuple[bytes, str]:
+    text = sanitize_speech(text)
+    if not _has_speech(text):
+        raise RuntimeError("няма текст за четене")
     key = _gemini_key()
     if not key:
         raise RuntimeError("няма Gemini ключ")
@@ -240,6 +439,9 @@ def edge_available() -> bool:
 
 
 def edge_tts_synth(text: str, voice: str, rate: str, pitch: str) -> bytes:
+    text = sanitize_speech(text)
+    if not _has_speech(text):
+        raise RuntimeError("няма текст за четене")
     import edge_tts
 
     async def go() -> bytes:
@@ -266,6 +468,8 @@ def _el_key() -> str:
 
 
 def _el_request(path: str, body: dict | None = None, timeout: float = 45.0) -> bytes:
+    if body is not None and path.startswith("/v1/text-to-speech/") and "text" in body:
+        body = dict(body, text=sanitize_speech(body["text"]))
     req = urllib.request.Request("https://api.elevenlabs.io" + path,
                                  data=None if body is None else json.dumps(body).encode("utf-8"),
                                  headers={"xi-api-key": _el_key(), "Content-Type": "application/json"})
@@ -301,6 +505,9 @@ def el_voices() -> list[tuple[str, str]]:
 
 
 def el_synth(text: str, voice: str, model: str) -> bytes:
+    text = sanitize_speech(text)
+    if not _has_speech(text):
+        raise RuntimeError("няма текст за четене")
     body = {"text": text, "model_id": model}
     if model == "eleven_flash_v2_5" and re.search(r"[а-я]", text, re.I) and not re.search(r"[ыэё]", text, re.I):
         body["language_code"] = "bg"
@@ -379,7 +586,7 @@ def _valid_rate(v: str, unit: str, default: str) -> str:
 
 def synth(params: dict) -> dict:
     text = clean_text(params.get("text") or "")
-    if not text:
+    if not _has_speech(text):
         return {"ok": False, "error": "няма текст за четене"}
     engine = _opt(params, "engine")
     gvoice = _opt(params, "gemini_voice")

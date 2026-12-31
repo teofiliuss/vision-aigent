@@ -2685,6 +2685,7 @@
     const queue = [];
     conv.skip = () => { skipped = true; stopSpeaking(); if (conv.wake) conv.wake(); };
     const enqueue = (part) => {
+      part = sanitizeSpeech(part);
       if (!/[\p{L}\p{N}]/u.test(part)) return;
       queue.push({ text: part, res: apiA("/agent/voice/tts", Object.assign(voiceParams(part), { fast: true })).catch((e) => ({ engine: "browser", text: part, note: e.message })) });
     };
@@ -2699,7 +2700,7 @@
       const min = taken ? 90 : 12;
       const re = /[.!?…](?=\s)|\n/g; let hit;
       while ((hit = re.exec(rest))) {
-        if (hit.index + 1 >= min) { enqueue(rest.slice(0, hit.index + 1)); taken += hit.index + 1; break; }
+        if (hit.index + 1 >= min && !speechFenceOpen(rest.slice(0, hit.index + 1))) { enqueue(rest.slice(0, hit.index + 1)); taken += hit.index + 1; break; }
       }
     };
     const player = (async () => {
@@ -2870,12 +2871,176 @@
     if (was >= 0) renderMessagesKeepScroll();
   }
   function renderMessagesKeepScroll() { const st = logEl.scrollTop; renderMessages(); logEl.scrollTop = st; }
+  // Only the text sent to speech is cleaned; displayed messages remain unchanged.
+  function sanitizeSpeech(text) {
+    let t = String(text || "").replace(/\r\n?/g, "\n").replace(/[\u2028\u2029]/g, "\n");
+    const urlRe = /(?:(?:https?|ftp):\/\/|www\.)[^\s<>"'«»„“”]+/gi;
+    const isUrl = (s) => /^(?:(?:https?|ftp):\/\/|www\.)[^\s<>"'«»„“”]+$/i.test(s);
+    const spokenUrl = (url) => {
+      let tail = "";
+      const count = (c) => Array.from(url).filter((x) => x === c).length;
+      while (url && ".,;:!?])}".includes(url.slice(-1))) {
+        const last = url.slice(-1);
+        if (last === ")" && count("(") >= count(")")) break;
+        tail = last + tail;
+        url = url.slice(0, -1);
+      }
+      return " връзка " + tail;
+    };
+    {
+      const fence = /`{3,}|~{3,}/g;
+      let out = "", pos = 0, m;
+      while ((m = fence.exec(t))) {
+        out += t.slice(pos, m.index) + "\nкод.\n";
+        const marker = m[0];
+        const close = new RegExp(marker[0] + "{" + marker.length + ",}", "g");
+        close.lastIndex = fence.lastIndex;
+        if (!close.exec(t)) { pos = t.length; break; }
+        pos = close.lastIndex;
+        fence.lastIndex = pos;
+      }
+      t = out + t.slice(pos);
+    }
+    t = t.replace(/&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);/g, (entity) => {
+      try {
+        if (entity[1] === "#") {
+          const n = /x/i.test(entity[2]) ? parseInt(entity.slice(3, -1), 16) : parseInt(entity.slice(2, -1), 10);
+          return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : entity;
+        }
+        if (typeof DOMParser === "undefined") {
+          const names = {"&amp;":"&", "&lt;":"<", "&gt;":">", "&quot;":String.fromCharCode(34), "&apos;":"'", "&nbsp;":" "};
+          return names[entity] || entity;
+        }
+        const doc = new DOMParser().parseFromString("<!doctype html><body>" + entity, "text/html");
+        return doc.body.textContent || entity;
+      } catch (e) { return entity; }
+    });
+    t = t.replace(/<!--[\s\S]*?-->/g, " ");
+    t = t.replace(/(`+)([\s\S]+?)\1/g, (m, a, b) => b);
+    t = t.replace(/<\s*(?:br\s*\/?|\/(?:p|div|li|h[1-6]|tr|blockquote|ul|ol))\s*>/gi, "\n");
+    t = t.replace(/<\s*\/?\s*(?:p|div|li|h[1-6]|tr|td|th|table|ul|ol|blockquote|b|strong|i|em|u|s|del|code|pre|span|a|img|details|summary|sub|sup|hr)(?:\s+[^<>]*?)?\s*\/?>/gi, " ");
+    t = t.replace(/^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*\S+.*$/gm, "");
+
+    const image = (m, alt) => {
+      alt = alt.trim();
+      return " " + (alt && !isUrl(alt) ? alt : "") + " ";
+    };
+    const link = (m, label) => {
+      label = label.trim();
+      return isUrl(label) ? " връзка " : label;
+    };
+    t = t.replace(/!\[([^\]\n]*)\]\(((?:[^()\n]|\([^()\n]*\))*)\)/g, image);
+    t = t.replace(/!\[([^\]\n]*)\]\[[^\]\n]*\]/g, image);
+    t = t.replace(/\[((?:[^\[\]\n]|\[[^\]\n]*\])+)\]\(((?:[^()\n]|\([^()\n]*\))*)\)/g, link);
+    t = t.replace(/\[([^\]\n]+)\]\[[^\]\n]*\]/g, (m, a) => a);
+    t = t.replace(/<(?:https?:\/\/|ftp:\/\/|www\.)[^>\n]+>/gi, " връзка ");
+    t = t.replace(urlRe, spokenUrl);
+    t = t.replace(/(?<![\p{L}\p{N}_@./-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|bg|eu|io|ai|dev|app|info|ru|uk|de|gg|me|co)(?![\p{L}\p{N}_@-])(?:\/[^\s<>)]*)?/giu, spokenUrl);
+    t = t.replace(/\\([\\`*_{}\[\]()#+\-.!>|~])/g, "$1");
+
+    const lines = [];
+    for (const line of t.split("\n")) {
+      let s = line.trim();
+      if (!s) continue;
+      if (/^(?:[-*_=]\s*){3,}$/.test(s) || /^[─━═┄┈_·•*#~\- ]{3,}$/.test(s)) continue;
+      if (s.includes("|") && /^[\s|:\-]+$/.test(s) && s.includes("-")) continue;
+      s = s.replace(/^(?:>[ \t]*)+/, "");
+      s = s.replace(/^#{1,6}(?:[ \t]+|$)/, "");
+      if (line.trimStart().startsWith("#")) s = s.replace(/[ \t]+#+[ \t]*$/, "");
+      for (let j = 0; j < 3; j++) {
+        const before = s;
+        s = s.replace(/^(?:>[ \t]*)+/, "");
+        s = s.replace(/^[-*+•·▪▫‣◦⁃●○■□◆◇►▶➤➢]\s+/, "");
+        s = s.replace(/^(?:[•▪▫‣◦⁃●◆►])\s*/, "");
+        s = s.replace(/^\[(?: |x|X)\][ \t]*/, "");
+        s = s.replace(/^(\d+[.)])[ \t]*\r?/, "$1 ");
+        if (s === before) break;
+      }
+      if (s.includes("|")) {
+        s = s.replace(/^\|+|\|+$/g, "").split(/(?<!\\)\|/).map((c) => c.trim()).filter(Boolean).join(", ");
+      }
+      if (s) lines.push(s);
+    }
+    t = lines.join("\n");
+
+    t = t.replace(/(?<![\p{L}\p{N}_])(_{1,3})(?=\S)([\s\S]+?)(?<=\S)\1(?![\p{L}\p{N}_])/gu, (m, a, b) => b);
+    t = t.replace(/~~([\s\S]+?)~~/g, (m, a) => a).replace(/~~/g, "");
+    t = t.replace(/(?<=[\p{L}\p{N}_])_+(?=[\p{L}\p{N}_])/gu, " ");
+    t = t.replace(/[*`]/g, "");
+
+    const quotes = new Set(Array.from("\"'«»‘’‚‛“”„‟‹›＂＇《》〈〉「」『』"));
+    const decor = new Set(Array.from("*`~#|_\\^•·▪▫‣◦⁃∙⋅○●□■◇◆→⇒➔➜➤➢☆★✦✧✓✔✕✖✗✘❤♥♡"));
+    const keep = new Set(Array.from("°+-=<>−×÷≤≥≠±≈%"));
+    const punct = new Set(Array.from(".,;:!?…()[]/\\@&-–—،؛؟。、，．；：！？（）【】¿¡־׃۔।॥"));
+    const letter = (c) => !!c && /\p{L}/u.test(c);
+    const chars = Array.from(t), out = [];
+    for (let i = 0; i < chars.length; i++) {
+      const c = chars[i], cp = c.codePointAt(0);
+      const prev = chars[i - 1] || "", next = chars[i + 1] || "";
+      if (c === "\n") { out.push(c); continue; }
+      if ("'’ʼ".includes(c)) {
+        if (letter(prev) && letter(next)) out.push(c);
+        continue;
+      }
+      if (quotes.has(c)) continue;
+      if (/\s/u.test(c)) { out.push(" "); continue; }
+      if (c === "ℹ" || c === "‼" || c === "⁉") {
+        if (c === "‼") out.push("!!");
+        if (c === "⁉") out.push("!?");
+        continue;
+      }
+      if (keep.has(c) || /\p{Sc}/u.test(c)) { out.push(c); continue; }
+      if ([0x20E3, 0x200D, 0x200C, 0x200B, 0x2060, 0xFEFF, 0xAD].includes(cp) ||
+          (cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xE0000 && cp <= 0xE01EF)) {
+        if (cp === 0x200C && prev && next && /[\p{L}\p{M}]/u.test(prev) && /[\p{L}\p{M}]/u.test(next)) out.push(c);
+        continue;
+      }
+      if (decor.has(c)) { out.push("•·▪▫‣◦⁃∙⋅■□◆◇→⇒".includes(c) ? " " : ""); continue; }
+      if (/[\p{L}\p{N}]/u.test(c)) { out.push(c); continue; }
+      if (/\p{M}/u.test(c)) { if (!/\p{Me}/u.test(c)) out.push(c); continue; }
+      if (/[\p{S}\p{C}]/u.test(c)) { out.push(" "); continue; }
+      if (/\p{P}/u.test(c)) {
+        if (punct.has(c)) out.push(c === "[" || c === "【" ? "(" : c === "]" || c === "】" ? ")" : c);
+        else out.push(" ");
+        continue;
+      }
+      out.push(" ");
+    }
+    t = out.join("");
+
+    let result = "";
+    for (const line of t.split("\n")) {
+      let s = line.replace(/[^\S\n]+/g, " ").trim();
+      s = s.replace(/\(\s*\)/g, "").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")");
+      s = s.replace(/\s+([.,;:!?…])/g, "$1").replace(/,(?:\s*,)+/g, ",").replace(/^[,;]\s*/, "").trim();
+      if (!s || !/[\p{L}\p{N}\p{Sc}%°]/u.test(s)) continue;
+      if (result) {
+        const end = result.replace(/\)+$/, "");
+        result += end && ".!?,;:…。！？؟،、；：".includes(end.slice(-1)) ? " " : ". ";
+      }
+      result += s;
+    }
+    return result.replace(/\s+/g, " ").trim();
+  }
+
+  function speechFenceOpen(s) {
+    const re = /`{3,}|~{3,}/g;
+    let m, open = null;
+    while ((m = re.exec(s))) {
+      if (!open) open = m[0];
+      else if (m[0][0] === open[0] && m[0].length >= open.length) open = null;
+    }
+    return !!open;
+  }
   function voiceParams(text) {
+    text = sanitizeSpeech(text);
     return { text, engine: settings.voice_engine, style: settings.voice_style, gemini_voice: settings.voice_gemini,
       edge_voice: settings.voice_edge, rate: settings.voice_rate, pitch: "-6Hz", gemini_max_chars: settings.voice_gemini_max,
       el_voice: settings.voice_el_voice, el_model: settings.voice_el_model, el_max_chars: settings.voice_el_max };
   }
   function browserSpeak(text, seq, done) {
+    text = sanitizeSpeech(text);
+    if (!/[\p{L}\p{N}]/u.test(text)) { done(); return; }
     if (!window.speechSynthesis) { vnote(t("noBrowserVoice"), 6000); done(); return; }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "bg-BG";
@@ -2889,6 +3054,7 @@
     window.speechSynthesis.speak(u);
   }
   async function playText(text, seq, onStart, done) {
+    text = sanitizeSpeech(text);
     const key = JSON.stringify([settings.voice_engine, settings.voice_style, settings.voice_gemini, settings.voice_edge, settings.voice_rate, settings.voice_el_voice, settings.voice_el_model, text]);
     let res = ttsCache.get(key);
     if (!res) {
