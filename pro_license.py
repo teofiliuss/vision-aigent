@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""VISION AIgent — Pro лиценз (Lemon Squeezy License API), зареждане и обновяване на Pro модула.
+"""VISION AIgent — Pro лиценз (Polar License Key API), зареждане и обновяване на Pro модула.
 
 © 2026 Сашо Ламбрев Николов — VISION AIgent
 Основната програма е под GNU AGPL-3.0 (виж LICENSE). / The core program is under GNU AGPL-3.0 (see LICENSE).
 
-- Активиране / проверка / деактивиране чрез публичния License API на Lemon Squeezy
-  (https://api.lemonsqueezy.com/v1/licenses/...), без таен API ключ.
+- Активиране / проверка / деактивиране чрез публичния License Key API на Polar
+  (/v1/customer-portal/license-keys/...), без таен API ключ.
 - Лицензът се пази локално в pro-license.json (никога не се качва в хранилището).
 - Офлайн работа: до GRACE_DAYS дни след последната успешна проверка.
 - Pro модулът стои в папка pro/ (извън публичното хранилище) и се обновява най-много веднъж дневно
@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -25,6 +26,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -37,7 +39,9 @@ PRO_BUNDLE = PRO_DIR / "vision-pro.js"
 PRO_META = PRO_DIR / "pro-version.json"
 PRO_BACKUP = HERE / "backups" / "pro"
 
-LS_BASE = "https://api.lemonsqueezy.com/v1/licenses/"
+POLAR_BASE = "https://api.polar.sh"
+POLAR_SANDBOX_BASE = "https://sandbox-api.polar.sh"
+POLAR_API_VERSION = "2026-10"
 GRACE_DAYS = 14
 REVALIDATE_EVERY = 24 * 3600
 PRO_CHECK_EVERY = 24 * 3600
@@ -45,24 +49,40 @@ MAX_BUNDLE_BYTES = 5 * 1024 * 1024
 USER_AGENT = "VisionAIChat-Pro/1.0"
 
 DEFAULT_PRO_CONFIG = {
-    # Попълнете след създаване на продукта в Lemon Squeezy (0 = не се проверява).
-    "store_id": 0,
-    "product_id": 0,
-    "variant_id": 0,
-    # Линк за покупка (бутонът „Купи VISION AIgent Pro“). Празно = бутонът е само текст.
-    "buy_url": "",
+    "polar_organization_id": "PASTE_POLAR_ORGANIZATION_ID_HERE",
+    "polar_benefit_id": "PASTE_POLAR_BENEFIT_ID_HERE",
+    "polar_checkout_url": "https://buy.polar.sh/PASTE_POLAR_CHECKOUT_LINK_HERE",
+    "polar_api_base": POLAR_BASE,
     # Адрес на Cloudflare Worker за Pro обновления. Празно = без автоматични Pro обновления.
     "update_url": "",
     "grace_days": GRACE_DAYS,
 }
 
 _LOCK = threading.RLock()
-_KEY_RE = re.compile(r"^[A-Za-z0-9\-]{8,128}$")
+_KEY_RE = re.compile(r"^[^\s\x00-\x1f\x7f]{8,256}$")
+
+ERRORS = {
+    "format": "Невалиден формат на Pro ключа. / Invalid Pro key format.",
+    "invalid": "Ключът не е намерен или не е валиден. / License key not found or invalid.",
+    "revoked": "Ключът е отнет или изключен от продавача. / This license key is revoked or disabled.",
+    "expired": "Ключът е изтекъл. / This license key is expired.",
+    "limit": "Ключът е активиран на максималния брой компютри. Деактивирайте го на друг компютър. / Activation limit reached. Deactivate the key on another computer.",
+    "wrong_product": "Този ключ не е за VISION AIgent Pro. / This key is not for VISION AIgent Pro.",
+    "activation": "Активацията на този компютър вече не съществува. / Activation not found.",
+    "network": "Няма връзка с услугата за лицензи. Проверете интернета. / License service unreachable.",
+    "config": "Лицензирането на VISION AIgent Pro все още не е настроено. / VISION AIgent Pro licensing is not configured correctly yet.",
+    "legacy": "Старите лицензи вече не се използват. Въведете Pro ключ от Polar. / Previous licenses are no longer used. Enter a Pro key from Polar.",
+    "deactivate_offline": "Няма връзка — активацията може да остане заета в Polar. / Offline: the activation may remain used in Polar.",
+}
+
+
+def _failure(code: str) -> dict:
+    return {"ok": False, "error_code": code, "error": ERRORS[code]}
 
 
 def _read_json(path: Path) -> dict:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
         return data if isinstance(data, dict) else {}
     except Exception:
         return {}
@@ -79,10 +99,11 @@ def _write_json(path: Path, data: dict) -> None:
 
 
 def load_config() -> dict:
+    """Read only current settings; ignore obsolete provider settings without rewriting local files."""
     cfg = dict(DEFAULT_PRO_CONFIG)
     for p in (CONFIG_EXAMPLE, CONFIG_PATH):
         if p.exists():
-            cfg.update({k: v for k, v in _read_json(p).items() if not str(k).startswith("_")})
+            cfg.update({k: v for k, v in _read_json(p).items() if k in DEFAULT_PRO_CONFIG})
     try:
         cfg["grace_days"] = max(0, min(60, int(cfg.get("grace_days") or GRACE_DAYS)))
     except Exception:
@@ -90,8 +111,64 @@ def load_config() -> dict:
     return cfg
 
 
+def _uuid(value) -> str:
+    try:
+        u = uuid.UUID(str(value or "").strip())
+        return str(u) if u.version == 4 else ""
+    except (ValueError, TypeError, AttributeError):
+        return ""
+
+
+def _api_base(cfg: dict) -> str:
+    base = str(cfg.get("polar_api_base") or POLAR_BASE).strip().rstrip("/")
+    return base if base in (POLAR_BASE, POLAR_SANDBOX_BASE) else ""
+
+
+def _configured(cfg: dict) -> bool:
+    return bool(_uuid(cfg.get("polar_organization_id")) and _uuid(cfg.get("polar_benefit_id")) and _api_base(cfg))
+
+
+def _checkout_url(cfg: dict) -> str:
+    url = str(cfg.get("polar_checkout_url") or "").strip()
+    if not url or re.search(r"PASTE_|YOUR[-_]|<", url, re.I):
+        return ""
+    try:
+        p = urllib.parse.urlsplit(url)
+        if p.scheme == "https" and p.hostname and not p.username and not p.password:
+            return url
+    except ValueError:
+        pass
+    return ""
+
+
 def _load_license() -> dict:
     return _read_json(LICENSE_PATH) if LICENSE_PATH.exists() else {}
+
+
+def _is_polar(lic: dict) -> bool:
+    return lic.get("provider") == "polar"
+
+
+def _activation_id(lic: dict) -> str:
+    return str(lic.get("activation_id") or lic.get("instance_id") or "") if _is_polar(lic) else ""
+
+
+def _matches_config(lic: dict, cfg: dict) -> bool:
+    return bool(
+        _is_polar(lic) and _configured(cfg)
+        and lic.get("polar_organization_id") == _uuid(cfg.get("polar_organization_id"))
+        and lic.get("polar_benefit_id") == _uuid(cfg.get("polar_benefit_id"))
+        and lic.get("polar_api_base") == _api_base(cfg)
+    )
+
+
+def _backup_license() -> None:
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    PRO_BACKUP.mkdir(parents=True, exist_ok=True)
+    try:
+        shutil.copy2(LICENSE_PATH, PRO_BACKUP / f"pro-license-deactivated-{stamp}.json")
+    except Exception:
+        pass
 
 
 def _mask(key: str) -> str:
@@ -106,52 +183,108 @@ def _instance_name() -> str:
         host = socket.gethostname() or "pc"
     except Exception:
         host = "pc"
-    return ("VISION AIgent @ " + host)[:100]
+    # Do not send a hostname that may contain personal information.
+    return "VISION AIgent @ " + hashlib.sha256(("VISION AIgent:" + host).encode("utf-8")).hexdigest()[:12]
 
 
-# ── Lemon Squeezy License API ──────────────────────────────────────────────
+# ── Polar License Key API ──────────────────────────────────────────────────
 class NetworkError(Exception):
     pass
 
 
-def ls_call(action: str, params: dict, base: str | None = None, timeout: float = 12.0) -> tuple[int, dict]:
-    """POST form-urlencoded към License API. Връща (HTTP код, JSON). NetworkError при липса на връзка."""
-    url = (base or os.environ.get("VISION_LS_API_BASE") or LS_BASE) + action
-    data = urllib.parse.urlencode({k: v for k, v in params.items() if v not in (None, "")}).encode("utf-8")
-    req = urllib.request.Request(url, data=data, method="POST", headers={
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def polar_call(action: str, params: dict, base: str | None = None, timeout: float = 12.0) -> tuple[int, dict]:
+    """POST JSON към Polar. Връща (HTTP код, JSON). NetworkError при липса на връзка."""
+    if action not in ("activate", "validate", "deactivate"):
+        raise ValueError("unknown license action")
+    base = (base or _api_base(load_config())).rstrip("/")
+    if base not in (POLAR_BASE, POLAR_SANDBOX_BASE):
+        raise ValueError("unsupported Polar API base")
+    url = base + "/v1/customer-portal/license-keys/" + action
+    data = json.dumps({k: v for k, v in params.items() if v not in (None, "")}).encode("utf-8")
+    headers = {
         "Accept": "application/json",
-        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Type": "application/json",
+        "Polar-Version": POLAR_API_VERSION,
         "User-Agent": USER_AGENT,
-    })
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            body = r.read(1024 * 1024).decode("utf-8", "replace")
-            code = r.status
-    except urllib.error.HTTPError as e:
-        code = e.code
+    }
+
+    def send(request_headers: dict) -> tuple[int, dict]:
+        req = urllib.request.Request(url, data=data, method="POST", headers=request_headers)
         try:
-            body = e.read(1024 * 1024).decode("utf-8", "replace")
+            with urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout) as r:
+                body = r.read(1024 * 1024).decode("utf-8", "replace")
+                code = r.status
+        except urllib.error.HTTPError as e:
+            code = e.code
+            try:
+                body = e.read(1024 * 1024).decode("utf-8", "replace")
+            except Exception:
+                body = ""
+        except (urllib.error.URLError, socket.timeout, TimeoutError, OSError, http.client.HTTPException) as e:
+            raise NetworkError(str(e)) from e
+        try:
+            obj = json.loads(body) if body else {}
         except Exception:
-            body = ""
-    except (urllib.error.URLError, socket.timeout, TimeoutError, OSError) as e:
-        raise NetworkError(str(e)) from e
-    try:
-        obj = json.loads(body) if body else {}
-    except Exception:
-        obj = {}
-    return code, obj if isinstance(obj, dict) else {}
+            obj = {}
+        return code, obj if isinstance(obj, dict) else {}
+
+    code, obj = send(headers)
+    # If Polar has retired the pinned API version, retry once with its current version.
+    if code == 404 and obj.get("detail") == "Not Found" and not obj.get("error"):
+        current = dict(headers)
+        current.pop("Polar-Version", None)
+        return send(current)
+    return code, obj
 
 
-def _product_ok(resp: dict, cfg: dict) -> bool:
-    meta = resp.get("meta") or {}
-    for field in ("store_id", "product_id", "variant_id"):
-        try:
-            want = int(cfg.get(field) or 0)
-        except Exception:
-            want = 0
-        if want and int(meta.get(field) or 0) != want:
-            return False
-    return True
+def _detail(resp: dict) -> str:
+    return str(resp.get("detail") or "").lower() if isinstance(resp.get("detail"), str) else ""
+
+
+def _transient(code: int, resp: dict) -> bool:
+    if code >= 500 or code in (401, 408, 429) or 300 <= code < 400:
+        return True
+    # A removed API version or a proxy error must not revoke a valid license.
+    if code == 404 and resp.get("error") != "ResourceNotFound":
+        return True
+    return False
+
+
+def _error_code(code: int, resp: dict) -> str:
+    if _transient(code, resp):
+        return "network"
+    detail = _detail(resp)
+    if "limit" in detail and ("activation" in detail or "reached" in detail):
+        return "limit"
+    if "expired" in detail:
+        return "expired"
+    if "no longer active" in detail or "revoked" in detail or "disabled" in detail:
+        return "revoked"
+    if "benefit" in detail:
+        return "wrong_product"
+    if "activation not found" in detail or "license key activation" in detail:
+        return "activation"
+    if "does not support activations" in detail:
+        return "config"
+    return "invalid"
+
+
+def _license_error(license_data: dict, cfg: dict) -> str:
+    status_value = license_data.get("status")
+    if status_value in ("revoked", "disabled"):
+        return "revoked"
+    if status_value != "granted" or not license_data.get("id"):
+        return "invalid"
+    if str(license_data.get("organization_id") or "").lower() != _uuid(cfg.get("polar_organization_id")):
+        return "wrong_product"
+    if str(license_data.get("benefit_id") or "").lower() != _uuid(cfg.get("polar_benefit_id")):
+        return "wrong_product"
+    return ""
 
 
 def _now() -> float:
@@ -170,55 +303,71 @@ def _iso(ts: float | None) -> str | None:
 def activate(key: str) -> dict:
     key = str(key or "").strip()
     if not _KEY_RE.match(key):
-        return {"ok": False, "error": "Невалиден формат на Pro ключа. / Invalid Pro key format."}
+        return _failure("format")
     cfg = load_config()
+    if not _configured(cfg):
+        return _failure("config")
+    org = _uuid(cfg["polar_organization_id"])
+    base = _api_base(cfg)
     with _LOCK:
         lic = _load_license()
-        if lic.get("license_key") == key and lic.get("instance_id") and lic.get("activated"):
-            return validate(force=True)
+        if lic.get("license_key") == key and _activation_id(lic) and lic.get("activated") and _matches_config(lic, cfg):
+            result = validate(force=True)
+            if not result.get("pro_active") or (_load_license().get("last_error")):
+                return _failure(str(_load_license().get("error_code") or "invalid") if str(_load_license().get("error_code") or "invalid") in ERRORS else "invalid")
+            return result
         try:
-            code, resp = ls_call("activate", {"license_key": key, "instance_name": _instance_name()})
+            code, resp = polar_call("activate", {"key": key, "organization_id": org, "label": _instance_name()}, base=base)
         except NetworkError:
-            return {"ok": False, "error": "Няма връзка с услугата за лицензи. Проверете интернета. / License service unreachable."}
-        if not resp.get("activated"):
-            err = resp.get("error") or f"HTTP {code}"
-            return {"ok": False, "error": _translate_error(err)}
-        if not _product_ok(resp, cfg):
-            inst = (resp.get("instance") or {}).get("id")
-            if inst:
+            return _failure("network")
+        if code != 200:
+            return _failure(_error_code(code, resp))
+        activation_id = resp.get("id")
+        lk = resp.get("license_key")
+        if not isinstance(lk, dict):
+            lk = {}
+        error = _license_error(lk, cfg)
+        if not activation_id:
+            error = "invalid"
+        if error:
+            if activation_id:
                 try:
-                    ls_call("deactivate", {"license_key": key, "instance_id": inst})
+                    polar_call("deactivate", {"key": key, "organization_id": org, "activation_id": str(activation_id)}, base=base)
                 except NetworkError:
                     pass
-            return {"ok": False, "error": "Този ключ не е за VISION AIgent Pro. / This key is not for VISION AIgent Pro."}
-        inst = resp.get("instance") or {}
-        lk = resp.get("license_key") or {}
+            return _failure(error)
+        if LICENSE_PATH.exists():
+            _backup_license()
         lic = {
+            "provider": "polar",
             "license_key": key,
-            "instance_id": inst.get("id") or "",
-            "instance_name": inst.get("name") or "",
+            "activation_id": str(activation_id),
+            "instance_id": str(activation_id),
+            "instance_name": str(resp.get("label") or ""),
+            "polar_organization_id": org,
+            "polar_benefit_id": _uuid(cfg["polar_benefit_id"]),
+            "polar_api_base": base,
             "activated": True,
-            "status": lk.get("status") or "active",
+            "status": "granted",
             "activated_at": _now(),
             "last_validated": _now(),
             "last_check": _now(),
             "last_error": "",
-            "product_name": (resp.get("meta") or {}).get("product_name") or "",
+            "error_code": "",
+            "product_name": "VISION AIgent Pro",
         }
         _write_json(LICENSE_PATH, lic)
     _start_pro_update_async(force=True)
     return dict(status(), ok=True, message="activated")
 
 
-def _translate_error(err: str) -> str:
-    table = {
-        "license_key not found.": "Ключът не е намерен. / License key not found.",
-        "This license key is disabled.": "Ключът е деактивиран от продавача. / This license key is disabled.",
-        "This license key is expired.": "Ключът е изтекъл. / This license key is expired.",
-        "This license key has reached the activation limit.": "Ключът е активиран на максималния брой компютри. Деактивирайте го на друг компютър. / Activation limit reached.",
-        "instance_id not found.": "Активацията на този компютър вече не съществува. / Instance not found.",
+def _validation_params(lic: dict, cfg: dict) -> dict:
+    return {
+        "key": lic["license_key"],
+        "organization_id": _uuid(cfg["polar_organization_id"]),
+        "benefit_id": _uuid(cfg["polar_benefit_id"]),
+        "activation_id": _activation_id(lic),
     }
-    return table.get(str(err), str(err))
 
 
 def validate(force: bool = False) -> dict:
@@ -226,58 +375,83 @@ def validate(force: bool = False) -> dict:
     cfg = load_config()
     with _LOCK:
         lic = _load_license()
-        if not lic.get("license_key") or not lic.get("activated"):
+        if not lic.get("license_key") or not lic.get("activated") or not _is_polar(lic):
+            return dict(status(), ok=True)
+        if not _matches_config(lic, cfg):
             return dict(status(), ok=True)
         if not force and _now() - float(lic.get("last_check") or 0) < REVALIDATE_EVERY:
             return dict(status(), ok=True)
         lic["last_check"] = _now()
-        try:
-            code, resp = ls_call("validate", {"license_key": lic["license_key"], "instance_id": lic.get("instance_id") or ""})
-        except NetworkError:
-            lic["last_error"] = "offline"
+        activation_id = _activation_id(lic)
+        if not activation_id:
+            lic.update(activated=False, error_code="activation", last_error=ERRORS["activation"])
             _write_json(LICENSE_PATH, lic)
             return dict(status(), ok=True)
-        if resp.get("valid") and _product_ok(resp, cfg):
-            lic["last_validated"] = _now()
-            lic["last_error"] = ""
-            lic["status"] = (resp.get("license_key") or {}).get("status") or "active"
-        elif code >= 500 or code == 429:
+        try:
+            code, resp = polar_call("validate", _validation_params(lic, cfg), base=_api_base(cfg))
+        except NetworkError:
+            lic.update(last_error="offline", error_code="network")
+            _write_json(LICENSE_PATH, lic)
+            return dict(status(), ok=True)
+        malformed = code == 200 and not (resp.get("id") and resp.get("status"))
+        if malformed or (code != 200 and _transient(code, resp)):
             lic["last_error"] = f"server {code}"
+            lic["error_code"] = "network"
         else:
-            lic["activated"] = False
-            lic["last_error"] = _translate_error(resp.get("error") or ("wrong product" if resp.get("valid") else f"HTTP {code}"))
+            error = _license_error(resp, cfg) if code == 200 else _error_code(code, resp)
+            activation = resp.get("activation")
+            if not error and isinstance(activation, dict) and str(activation.get("id") or "") != activation_id:
+                error = "activation"
+            if not error:
+                lic["last_validated"] = _now()
+                lic["last_error"] = ""
+                lic["error_code"] = ""
+                lic["status"] = "granted"
+            else:
+                lic["activated"] = False
+                lic["error_code"] = error
+                lic["last_error"] = ERRORS[error]
+                if error in ("revoked", "expired"):
+                    lic["status"] = error
         _write_json(LICENSE_PATH, lic)
     return dict(status(), ok=True)
 
 
 def deactivate() -> dict:
+    cfg = load_config()
     with _LOCK:
         lic = _load_license()
         if not lic.get("license_key"):
             return dict(status(), ok=True, message="no key")
+        warning_code = ""
         warning = ""
-        if lic.get("instance_id"):
+        activation_id = _activation_id(lic)
+        if activation_id:
+            base = str(lic.get("polar_api_base") or _api_base(cfg))
+            org = str(lic.get("polar_organization_id") or _uuid(cfg.get("polar_organization_id")))
             try:
-                code, resp = ls_call("deactivate", {"license_key": lic["license_key"], "instance_id": lic["instance_id"]})
-                if not resp.get("deactivated") and resp.get("error") not in ("instance_id not found.", "license_key not found."):
-                    warning = _translate_error(resp.get("error") or f"HTTP {code}")
-            except NetworkError:
-                warning = "Няма връзка — активацията ще остане заета в Lemon Squeezy. / Offline: the activation stays used."
+                code, resp = polar_call("deactivate", {
+                    "key": lic["license_key"], "organization_id": org, "activation_id": activation_id,
+                }, base=base)
+                already_gone = code == 404 and resp.get("error") == "ResourceNotFound"
+                if code not in (200, 204) and not already_gone:
+                    warning_code = _error_code(code, resp)
+                    warning = ERRORS[warning_code]
+            except (NetworkError, ValueError):
+                warning_code = "deactivate_offline"
+                warning = ERRORS[warning_code]
         # Пазим записа като резервно копие, вместо да го трием.
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        PRO_BACKUP.mkdir(parents=True, exist_ok=True)
-        try:
-            shutil.copy2(LICENSE_PATH, PRO_BACKUP / f"pro-license-deactivated-{stamp}.json")
-        except Exception:
-            pass
-        lic.update({"activated": False, "deactivated_at": _now(), "instance_id": "", "last_error": warning})
+        _backup_license()
+        lic.update({"activated": False, "deactivated_at": _now(), "instance_id": "", "last_error": warning,
+                    "error_code": warning_code})
+        if _is_polar(lic):
+            lic["activation_id"] = ""
         _write_json(LICENSE_PATH, lic)
     st = status()
     st.update({"ok": True, "message": "deactivated"})
     if warning:
         st["warning"] = warning
     return st
-
 
 
 # ── 24-часов пробен период на анимираното лице ─────────────────────────────
@@ -339,7 +513,7 @@ def pro_active() -> tuple[bool, dict]:
     cfg = load_config()
     lic = _load_license()
     info = {"offline": False, "grace_days_left": None}
-    if not lic.get("license_key") or not lic.get("activated"):
+    if not lic.get("license_key") or not lic.get("activated") or not _matches_config(lic, cfg):
         return False, info
     age = _now() - float(lic.get("last_validated") or 0)
     grace = cfg["grace_days"] * 86400
@@ -385,7 +559,8 @@ def status() -> dict:
         "last_error": lic.get("last_error") or "",
         "bundle_available": b["available"],
         "pro_version": b["version"],
-        "buy_url": str(cfg.get("buy_url") or ""),
+        "buy_url": _checkout_url(cfg),
+        "polar_checkout_url": _checkout_url(cfg),
         "core_version": core_version(),
         "edition": "pro" if active and b["available"] else "free",
     }
@@ -394,7 +569,16 @@ def status() -> dict:
     out["animation_allowed"] = bool(active or tr["trial_active"])
     if not active and tr["trial_active"]:
         out["edition"] = "trial"
-    if not active and lic.get("license_key") and lic.get("activated"):
+    out["error_code"] = str(lic.get("error_code") or "")
+    if lic.get("license_key") and lic.get("activated") and not _is_polar(lic):
+        out["error_code"] = "legacy"
+        out["last_error"] = ERRORS["legacy"]
+    elif active and lic.get("error_code") == "network":
+        out["last_error"] = ERRORS["network"]
+    elif not active and lic.get("license_key") and lic.get("activated") and not _matches_config(lic, cfg):
+        out["error_code"] = "config"
+        out["last_error"] = ERRORS["config"]
+    elif not active and lic.get("license_key") and lic.get("activated"):
         out["last_error"] = out["last_error"] or "grace period expired"
     return out
 
@@ -468,7 +652,8 @@ def check_pro_update(force: bool = False) -> dict:
     current = bundle_info()["version"]
     try:
         resp = _http_json(url.rstrip("/") + "/v1/pro/latest", {
-            "license_key": lic.get("license_key"), "instance_id": lic.get("instance_id") or "",
+            "license_key": lic.get("license_key"), "instance_id": _activation_id(lic),
+            "activation_id": _activation_id(lic),
             "current_version": current})
     except Exception as e:
         return {"ok": False, "error": f"update server unreachable: {type(e).__name__}"}

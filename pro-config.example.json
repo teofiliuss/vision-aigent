@@ -1,9 +1,9 @@
 {
-  "_comment": "VISION AIgent Pro настройки. Копирайте като pro-config.json и попълнете. / Copy to pro-config.json and fill in.",
-  "store_id": 0,
-  "product_id": 0,
-  "variant_id": 0,
-  "buy_url": "",
+  "_comment": "VISION AIgent Pro настройки за Polar. Копирайте като pro-config.json и попълнете. / Copy to pro-config.json and fill in. Polar API: https://api.polar.sh (production), https://sandbox-api.polar.sh (sandbox).",
+  "polar_organization_id": "PASTE_POLAR_ORGANIZATION_ID_HERE",
+  "polar_benefit_id": "PASTE_POLAR_BENEFIT_ID_HERE",
+  "polar_checkout_url": "https://buy.polar.sh/PASTE_POLAR_CHECKOUT_LINK_HERE",
+  "polar_api_base": "https://api.polar.sh",
   "update_url": "",
   "grace_days": 14
 }

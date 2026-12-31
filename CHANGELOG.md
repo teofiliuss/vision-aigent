@@ -2,6 +2,10 @@
 
 © 2026 Сашо Ламбрев Николов — VISION AIgent
 
+## 1.3.0 — 31.12.2026
+- VISION AIgent Pro се купува и активира чрез Polar, който е официалният продавач (merchant of record): до 3 активации на ключ и ясни съобщения при грешки в лиценза.
+- VISION AIgent Pro is purchased and activated through Polar, the merchant of record: up to 3 activations per key and clear license error messages.
+
 ## 1.2.3 — 31.12.2026
 - Четене на глас: гласът пропуска Markdown форматирането, кавичките, емоджитата и декоративните символи. Текстът на екрана остава непроменен.
 - Text-to-speech: spoken replies omit Markdown formatting, quotation marks, emoji, and decorative symbols. Displayed text remains unchanged.

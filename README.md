@@ -36,6 +36,8 @@ This repository contains the open-source core (Free edition). The live animated 
 
 Pro is a separate module and is not distributed in this repository. When the Pro module is available, the animated face can be used during a 24-hour trial starting at first launch. After that, the face remains still until Pro is activated in Settings → **Pro key**. The license key is stored only on your computer. Without internet, an activated Pro license continues to work for up to 14 days after the last successful check.
 
+VISION AIgent Pro will be sold through [Polar](https://polar.sh/), the merchant of record, which handles payments and VAT. Each key allows up to 3 active computers. Buyers find their key in the Polar customer portal. Settings are in `pro-config.example.json` (copy it to `pro-config.json`).
+
 ## Getting started
 
 Requires **Python 3.10+**.
@@ -84,6 +86,8 @@ VISION AIgent was first created on **23 December 2026**. This public repository 
 Подробности: [tomorrowdynamics.com/vision-aigent.html](https://tomorrowdynamics.com/vision-aigent.html).
 
 Това хранилище съдържа безплатната основна част с неподвижно кристално лице. **Живото анимирано лице е част от VISION AIgent Pro (очаквайте скоро)** и не е включено тук.
+
+VISION AIgent Pro ще се продава чрез [Polar](https://polar.sh/), който е официалният продавач (merchant of record) и обработва плащанията и ДДС. Всеки ключ позволява до 3 активни компютъра.
 
 За инсталиране е нужен **Python 3.10+**. Изпълнете командите от раздела „Getting started“, отворете http://127.0.0.1:8800/ и въведете ключовете си в **🔑 API ключове** или свържете локален модел.
 
