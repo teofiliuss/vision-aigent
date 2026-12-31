@@ -1,0 +1,90 @@
+{
+  "providers": {
+    "deepseek": {
+      "label": "DeepSeek",
+      "base": "https://api.deepseek.com",
+      "api_key": "",
+      "models": [
+        {
+          "id": "deepseek-flash",
+          "label": "DeepSeek Flash",
+          "vision": true,
+          "extra": {
+            "thinking": {
+              "type": "disabled"
+            }
+          }
+        },
+        {
+          "id": "deepseek-flash-thinking",
+          "model": "deepseek-flash",
+          "label": "DeepSeek Flash (Thinking)",
+          "vision": true,
+          "extra": {
+            "thinking": {
+              "type": "enabled"
+            }
+          }
+        }
+      ],
+      "fallback": []
+    },
+    "gemini": {
+      "label": "Gemini",
+      "base": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "api_key": "",
+      "models": [
+        {
+          "id": "gemini-3.5-flash-lite",
+          "label": "Gemini Flash-Lite"
+        },
+        {
+          "id": "gemini-3.5-flash",
+          "label": "Gemini Flash"
+        }
+      ],
+      "fallback": []
+    },
+    "xai": {
+      "label": "Grok",
+      "base": "https://api.x.ai/v1",
+      "api_key": "",
+      "models": [
+        {
+          "id": "grok-4.7",
+          "label": "Grok 4.7"
+        },
+        {
+          "id": "grok-4.3",
+          "label": "Grok 4.3"
+        }
+      ],
+      "fallback": []
+    }
+  },
+  "cross_fallback": {},
+  "agent": {
+    "max_steps": 8,
+    "approval_timeout_sec": 900,
+    "task_approval_timeout_sec": 3600,
+    "web_fetch": true,
+    "memory_chars_cloud": 2500,
+    "memory_chars_local": 500,
+    "history_cloud": 20,
+    "read_roots": [
+      "%USERPROFILE%"
+    ],
+    "auto_commands": [
+      "dir",
+      "ls",
+      "whoami",
+      "hostname",
+      "python"
+    ]
+  },
+  "shared_dir": "",
+  "pc_name": "",
+  "online_only": true,
+  "scheduler_owner": "",
+  "heartbeat_stale_sec": 600
+}

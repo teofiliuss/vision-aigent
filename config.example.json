@@ -1,0 +1,13 @@
+{
+  "host": "127.0.0.1",
+  "port": 8800,
+  "online_only": true,
+  "default_model": "deepseek/deepseek-flash",
+  "jan_base": "http://127.0.0.1:1338/v1",
+  "jan_api_key": "",
+  "models": [],
+  "top_k": 3,
+  "corrections_path": "corrections.jsonl",
+  "custom_system_prompt": "",
+  "user_name": ""
+}

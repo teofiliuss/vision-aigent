@@ -1,0 +1,33 @@
+# NOTICE — компоненти на трети страни / third-party components
+
+© 2026 Сашо Ламбрев Николов — VISION AIgent
+
+Основната програма „VISION AIgent“ е под GNU AGPL-3.0 (виж LICENSE). Самата програма е написана само със стандартната библиотека на Python и чист JavaScript/HTML/CSS — в хранилището няма вграден чужд код. По избор се инсталират следните пакети (виж requirements.txt). Те не се разпространяват заедно с програмата, а се изтеглят от PyPI.
+
+| Компонент | За какво | Лиценз | Бележка |
+|---|---|---|---|
+| faster-whisper | локално разпознаване на говор | MIT | OK |
+| CTranslate2 | двигател на faster-whisper | MIT | OK |
+| PyAV (av) | декодиране на аудио | BSD-3-Clause | OK |
+| onnxruntime | VAD филтър на faster-whisper | MIT | OK |
+| huggingface-hub, tokenizers | изтегляне на модела за говор | Apache-2.0 | OK |
+| edge-tts | резервен безплатен глас | LGPL-3.0 (кодът на пакета) | ⚠ Ползва неофициален онлайн гласов сервиз на Microsoft Edge „Read aloud“. Условията на Microsoft за този сервиз не дават право за търговска употреба от трети страни. Виж бележката долу. |
+| ddgs | търсене в интернет | MIT | ⚠ Библиотеката събира резултати от публични търсачки; README на проекта казва „for educational purposes only“. Условията на търсачките може да ограничават автоматичното търсене. |
+| youtube-transcript-api (по избор, MCP YouTube) | субтитри от YouTube | MIT | ⚠ Условията на YouTube ограничават автоматичното извличане. |
+| yt-dlp (по избор, резервно за YouTube) | субтитри от YouTube | Unlicense | ⚠ Същото като горе. |
+| @playwright/mcp (по избор, външен процес) | плъгин „Браузър“ | Apache-2.0 | OK; отделен процес |
+| github-mcp-server (по избор, външен процес) | плъгин GitHub | MIT | OK; отделен процес |
+
+Външни услуги, които потребителят сам включва със свой ключ: DeepSeek, Google Gemini, xAI, ElevenLabs, Telegram. Важат техните условия.
+
+Изображението на лицето (`static/vision-face.jpg`) е оригинален дизайн за VISION AIgent.
+Иконите и малкото изображение в заглавието (vision-aigent, apple-touch-icon.png, vision-head) са оригинален дизайн за VISION AIgent.
+
+## Бележка за edge-tts
+Пакетът edge-tts е с лиценз LGPL-3.0, което позволява ползването му като отделна библиотека. Проблемът е услугата зад него: това е неофициален достъп до гласовете на Microsoft Edge, предназначени за функцията „Прочети на глас“ в браузъра. За платен продукт е по-безопасно резервният глас да е гласът на браузъра (Web Speech API, вече наличен) или ElevenLabs с ключ на потребителя, а edge-tts да остане изключен по подразбиране или да се махне. Решението е на собственика.
+
+## Разпространявана версия / Distributed edition
+
+В разпространяваната основна програма резервният глас edge-tts и търсенето ddgs (DuckDuckGo) са премахнати. Остават ElevenLabs с ключ на самия потребител и вграденият глас на браузъра. Плъгинът YouTube (youtube-transcript-api / yt-dlp) е изключен по подразбиране и може да се включи от потребителя като незадължителен плъгин. Условията на YouTube ограничават автоматичното извличане на субтитри.
+
+The distributed core no longer includes the edge-tts fallback or ddgs (DuckDuckGo) search. ElevenLabs with the user's own key and the browser's built-in speech remain. The YouTube plugin is off by default and can be enabled by the user as an optional plugin.

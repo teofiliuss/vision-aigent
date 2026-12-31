@@ -1,0 +1,2 @@
+# Voice: local speech recognition (faster-whisper; pulls PyAV). edge-tts and ddgs are not part of the distributed edition.
+faster-whisper>=1.2

@@ -1,0 +1,50 @@
+# Local configuration & secrets (never commit)
+config.json
+agent-config.json
+ui-settings.json
+*.env
+.env
+
+# Runtime data, chats, memory, logs
+chats/
+agent/
+memory/
+datasets/
+backups/
+voice-cache/
+voice-samples/
+*.log
+*.jsonl
+*.ini
+*.before-*
+
+# Local model weights
+*.gguf
+*.bin
+*.safetensors
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+telegram-state.json
+
+# MCP plugins runtime
+tools/mcp/
+mcp-servers.json
+
+# MCP plugins runtime
+tools/mcp/
+mcp-servers.json
+
+# VISION AIgent Pro (never publish the Pro module or licenses)
+pro/
+pro-license.json
+pro-license.json.tmp
+pro-config.json
+update-state.json
+backup/
+*.update-tmp

@@ -1,0 +1,40 @@
+# Changelog — VISION AIgent / ВИЖЪН AIGENT
+
+© 2026 Сашо Ламбрев Николов — VISION AIgent
+
+## 1.2.2 — 31.12.2026
+- Лично за всеки потребител: премахнати са останалите имена на създателя и неговите компютри от интерфейса и описанията. Добавена е незадължителна настройка „Вашето име“; заглавието показва текущия компютър.
+- Personal for every user: removed remaining creator and machine names from the interface and tool descriptions. Added an optional "Your name" setting; the header shows the current computer.
+
+## 1.2.1 — 31.12.2026
+- Поправка: кодът за обратната връзка и преводите за избор на микрофон е върнат в основния скрипт. Формата за обратна връзка отново се отваря.
+- Fix: the feedback code and microphone-picker translations are back inside the main script. The feedback form opens again.
+
+## 31.12.2026 — VISION AIgent
+- Нови имена и икона: продуктът вече се казва VISION AIgent. Асистентът остава Вижън. В заглавието има малко изображение на кристалното лице.
+- New name and icon: the product is now VISION AIgent. The assistant is still Vision. A small crystal face appears in the header.
+
+## 1.2.0 — 30.12.2026
+- Плъзгач на лицето 25–80%, по подразбиране 40%.
+- 44 езика на интерфейса, падащ списък с родни имена, RTL за иврит, арабски, урду и персийски. Преводите са машинни.
+- 24-часов пробен период на анимираното лице от първото пускане; после остава неподвижното лице, докато не се активира Pro.
+- Разпространявана версия: без edge-tts и ddgs; YouTube плъгинът е изключен по подразбиране.
+- Вградено личностно ядро, винаги първо в системния промпт. Инкогнито разговорите остават без системен промпт.
+- Face slider 25–80% (default 40%), 44 UI languages with RTL, 24-hour animated-face trial, distributed edition without edge-tts/ddgs, built-in personality core.
+
+## 1.1.0 — 30.12.2026
+- Free / Pro: безплатната версия показва неподвижното кристално лице; анимацията (дишане, устни в синхрон с гласа, невронни нишки по лицето и по целия прозорец) е в отделния модул VISION AIgent Pro.
+- Настройки: поле „Pro ключ“ с „Активирай“ / „Деактивирай“ (BG/EN/RU), бележка Pro и линк за покупка.
+- Лиценз през Lemon Squeezy License API; офлайн работа до 14 дни след последната успешна проверка.
+- Автоматични Pro обновления (най-много веднъж дневно), предишният Pro модул се пази като резервно копие.
+- Известие за нова версия от GitHub Releases и предпазливо обновяване с резервно копие.
+- Лиценз на основната програма: GNU AGPL-3.0. Добавени README (BG/EN), NOTICE, CHANGELOG.
+- Free / Pro split: the free version shows the still crystal face; the animation is the separate VISION AIgent Pro module.
+- Settings: "Pro key" field with Activate / Deactivate, license via Lemon Squeezy, 14-day offline grace.
+- Update notice from GitHub Releases; core licensed under GNU AGPL-3.0.
+
+## 30.12.2026 — Animated crystal face + neural filaments
+## 25.12.2026 — Incognito chats
+## 25.12.2026 — Voice: no automatic reading; smaller conversation button; taller input
+## 24.12.2026 — Assistant identity is Vision; context modes and voice; MCP plugins; summaries; Telegram; skills; memory RAG
+## 23.12.2026 — Initial release with BG/EN/RU language switcher (first created 23 Dec 2026)

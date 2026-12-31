@@ -1,0 +1,149 @@
+{
+  "result_max_chars": 12000,
+  "servers": {
+    "youtube": {
+      "title": "YouTube",
+      "enabled": false,
+      "pinned": false,
+      "description": {
+        "bg": "Чете субтитрите на YouTube видео (и автоматични, на руски/български) за резюме или превод.",
+        "en": "Reads a YouTube video's subtitles (including auto captions, Russian/Bulgarian) for summary or translation.",
+        "ru": "Читает субтитры видео YouTube (включая автоматические, на русском/болгарском) для резюме или перевода."
+      },
+      "command": "{python}",
+      "args": [
+        "{here}/mcp_youtube.py"
+      ],
+      "env": {},
+      "keywords": [
+        "youtube",
+        "youtu.be",
+        "ютуб",
+        "ютьюб",
+        "видео",
+        "клип",
+        "субтитр",
+        "subtitle",
+        "transcript",
+        "video"
+      ],
+      "read_only_tools": [
+        "*"
+      ],
+      "tool_timeout_sec": 90,
+      "start_timeout_sec": 30
+    },
+    "browser": {
+      "title": "Браузър",
+      "enabled": true,
+      "pinned": false,
+      "description": {
+        "bg": "Отваря сайтове в отделен браузър (Edge, свой профил — не пипа твоя Chrome), чете страници, кликва и попълва. Действията, които променят нещо, искат одобрение.",
+        "en": "Opens sites in a separate browser (Edge, own profile — does not touch your Chrome), reads pages, clicks and fills. Actions that change things need approval.",
+        "ru": "Открывает сайты в отдельном браузере (Edge, свой профиль — не трогает ваш Chrome), читает страницы, кликает и заполняет. Действия, меняющие что-либо, требуют одобрения."
+      },
+      "command": "{node}",
+      "args": [
+        "{here}/tools/mcp/node_modules/@playwright/mcp/cli.js",
+        "--user-data-dir",
+        "{here}/tools/mcp/browser-profile",
+        "--output-dir",
+        "{here}/tools/mcp/browser-output"
+      ],
+      "env": {},
+      "keywords": [
+        "браузър",
+        "браузер",
+        "browser",
+        "сайт",
+        "site",
+        "website",
+        "отвори",
+        "открой",
+        "кликни",
+        "кликн",
+        "щракни",
+        "попълни",
+        "заполни",
+        "форма",
+        "form",
+        "страниц",
+        "page"
+      ],
+      "read_only_tools": [
+        "browser_navigate",
+        "browser_navigate_back",
+        "browser_snapshot",
+        "browser_take_screenshot",
+        "browser_console_messages",
+        "browser_network_requests",
+        "browser_wait_for",
+        "browser_tabs",
+        "browser_resize",
+        "browser_find",
+        "browser_hover"
+      ],
+      "approval_tools": [],
+      "tool_timeout_sec": 90,
+      "start_timeout_sec": 60
+    },
+    "github": {
+      "title": "GitHub",
+      "enabled": true,
+      "pinned": false,
+      "description": {
+        "bg": "Хранилища, файлове, issues и pull requests в GitHub. Работи само с токен (панел „API ключове“). Записите искат одобрение.",
+        "en": "Repositories, files, issues and pull requests on GitHub. Works only with a token (API keys panel). Writes need approval.",
+        "ru": "Репозитории, файлы, issues и pull requests на GitHub. Работает только с токеном (панель «API ключи»). Запись требует одобрения."
+      },
+      "command": "{here}/tools/mcp/github/github-mcp-server",
+      "args": [
+        "stdio",
+        "--toolsets=default,actions,gists"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": {
+          "secret": "mcp.github_token"
+        }
+      },
+      "requires_secret": "mcp.github_token",
+      "secret_label": "GitHub token",
+      "keywords": [
+        "github",
+        "гитхъб",
+        "гитхаб",
+        "repo",
+        "repository",
+        "хранилище",
+        "репозитор",
+        "commit",
+        "комити",
+        "pull request",
+        "issue"
+      ],
+      "read_only_tools": [],
+      "tool_timeout_sec": 90,
+      "start_timeout_sec": 30
+    },
+    "gdrive": {
+      "title": "Google Drive",
+      "enabled": false,
+      "pinned": false,
+      "later": true,
+      "description": {
+        "bg": "Файлове в Google Drive — по-късно (изключен).",
+        "en": "Google Drive files — later (disabled).",
+        "ru": "Файлы Google Drive — позже (выключен)."
+      },
+      "command": "",
+      "args": [],
+      "env": {},
+      "keywords": [
+        "google drive",
+        "гугъл драйв",
+        "диск"
+      ],
+      "read_only_tools": []
+    }
+  }
+}

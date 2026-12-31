@@ -1,0 +1,9 @@
+{
+  "_comment": "VISION AIgent Pro настройки. Копирайте като pro-config.json и попълнете. / Copy to pro-config.json and fill in.",
+  "store_id": 0,
+  "product_id": 0,
+  "variant_id": 0,
+  "buy_url": "",
+  "update_url": "",
+  "grace_days": 14
+}
