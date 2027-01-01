@@ -1,47 +1,44 @@
 <img src="static/vision-aigent-192.png" alt="VISION AIgent" width="96" height="96">
 
-# VISION AIgent
-
-**An AI that acts, not only chats.** VISION AIgent is a personal AI agent that runs on your own computer and opens in its own app window or in your browser. It works with cloud models such as DeepSeek, Google Gemini, xAI Grok and other compatible services, as well as local models through LM Studio, Jan and other compatible local servers.
-
-**Product page:** [tomorrowdynamics.com/vision-aigent.html](https://tomorrowdynamics.com/vision-aigent.html) · [Български](#български)
-
-This repository contains the open-source core (Free edition). The live animated face is part of **VISION AIgent Pro** and is not included here.
+# VISION AIgent / ВИЖЪН AIGENT
 
 © 2026 Сашо Ламбрев Николов — VISION AIgent
 
-## Features
+---
 
-- **Agent tools:** Vision can perform tasks with tools and skills, with your approval for actions that need it.
-- **Choice of AI:** connect several cloud and local providers and manage their keys in the **🔑 API keys** panel.
-- **Conversations:** streaming answers, a Stop button, image input, conversation summaries and context modes.
-- **Memory:** persistent memory stored on your computer, with controls to view and manage it.
-- **Plugins (MCP):** connect external tools, including GitHub and browser plugins.
-- **Voice and messaging:** spoken answers, dictation, microphone selection, real-time conversation mode and optional Telegram integration.
-- **Incognito chats:** plain chat without memory or instructions.
-- **44 interface languages:** includes right-to-left languages. Translations are machine-generated.
-- **Distinct personality:** a curious, constructive and friendly assistant.
-- **Crystal face:** an original, semi-transparent still image behind the conversation, adjustable from 25% to 80% (40% by default).
+## Български
 
-## Free and Pro
+**VISION AIgent** е лек личен ИИ чат, който работи на Вашия собствен компютър в браузъра. Свързва се с облачни модели (DeepSeek, Google Gemini, xAI Grok и други съвместими услуги), а по желание и с локални модели.
 
-| | Free | Pro (one-time $9.70) |
+### Възможности
+- Отговори дума по дума, бутон „Стоп“, търсене в интернет, изображения
+- Панел **🔑 API ключове** за няколко доставчика
+- Памет, умения (с одобрение), обобщения на разговорите, режими на контекста
+- Плъгини (MCP): YouTube, Браузър, GitHub
+- Глас: четене на отговорите (само при натискане на 🔊), диктовка, режим „Разговор“, Telegram
+- **Инкогнито разговори** — чист чат без памет и без инструкции
+- Език на интерфейса: **БГ | EN | RU**
+- Полупрозрачно кристално лице на Вижън зад текста (оригинален дизайн)
+
+### Free и Pro
+
+| | Free (безплатно) | Pro (еднократно 9,70 $) |
 |---|---|---|
-| All core chat and agent features | ✔ | ✔ |
-| Crystal face behind the text | ✔ still | ✔ animated |
-| Breathing, blinking and gaze following the mouse | — | ✔ |
-| Lip synchronization with speech | — | ✔ |
-| Glowing golden stone and neural filaments | — | ✔ |
-| License | GNU AGPL-3.0 | Proprietary (EULA) |
+| Всички функции на чата | ✔ | ✔ |
+| Кристално лице зад текста | ✔ неподвижно | ✔ |
+| Дишане на лицето, премигване, поглед след мишката | — | ✔ |
+| Устни в синхрон с гласа | — | ✔ |
+| Светещ златен камък и невронни нишки по лицето | — | ✔ |
+| Живи нишки по целия прозорец | — | ✔ |
+| Бъдещи Pro подобрения, автоматично | — | ✔ |
+| Лиценз | GNU AGPL-3.0 | собствен лиценз (EULA) |
 
-Pro is a separate module and is not distributed in this repository. When the Pro module is available, the animated face can be used during a 24-hour trial starting at first launch. After that, the face remains still until Pro is activated in Settings → **Pro key**. The license key is stored only on your computer. Without internet, an activated Pro license continues to work for up to 14 days after the last successful check.
+Pro се включва с **Pro ключ** в Настройки → „Pro ключ“ → „Активирай“. Без интернет Pro продължава да работи до 14 дни след последната успешна проверка. Ключът се пази само на Вашия компютър.
 
-[Buy VISION AIgent Pro — $9.70](https://buy.polar.sh/polar_cl_YAaMU7pdYhQojApQJ8LDRA8qdigfXgrHWsFeb00nGv1). VISION AIgent Pro is sold through [Polar](https://polar.sh/), the merchant of record, which handles payments and VAT. Each key allows up to 3 active computers. Buyers find their key in the Polar customer portal. Support: [support@tomorrowdynamics.com](mailto:support@tomorrowdynamics.com).
+[Купи VISION AIgent Pro — 9,70 $](https://buy.polar.sh/polar_cl_YAaMU7pdYhQojApQJ8LDRA8qdigfXgrHWsFeb00nGv1). VISION AIgent Pro се продава чрез [Polar](https://polar.sh/), който е официалният продавач (merchant of record) и обработва плащанията и ДДС. Всеки ключ позволява до 3 активни компютъра; освободете място с „Деактивирай“. Купувачът намира ключа си в клиентския портал на Polar. Поддръжка: [support@tomorrowdynamics.com](mailto:support@tomorrowdynamics.com).
 
-## Getting started
-
-Requires **Python 3.10+**.
-
+### Инсталиране
+Нужен е **Python 3.10+**.
 ```bash
 git clone https://github.com/teofiliuss/vision-aigent.git
 cd vision-aigent
@@ -50,49 +47,102 @@ cp config.example.json config.json
 cp agent-config.example.json agent-config.json
 python start_chat.py
 ```
+После отворете http://127.0.0.1:8800/ и въведете ключовете си в **🔑 API ключове**.
 
-You can also download the source archive from [Releases](https://github.com/teofiliuss/vision-aigent/releases). On Windows PowerShell, use `Copy-Item config.example.json config.json` and `Copy-Item agent-config.example.json agent-config.json` to create the configuration files.
+### Обновления
+Програмата проверява изданията в GitHub и показва известие, когато има нова версия. Обновяването става само при натискане на „Обнови сега“; преди това се прави резервно копие, а разговорите, паметта и настройките не се пипат.
 
-If the app window does not open, visit http://127.0.0.1:8800/ and enter your keys in **🔑 API keys**, or connect a local model. Keep your personal configuration, API keys and conversations out of version control; the included `.gitignore` excludes these files.
+### Авторство и име
+„VISION AIgent“ е създаден за първи път на **23 декември 2026 г.**.
+„VISION AIgent“ (на български „ВИЖЪН AIGENT“) е името на продукта на Сашо Ламбрев Николов. Лицето на Вижън е оригинален дизайн.
+
+Лиценз: [GNU AGPL-3.0](LICENSE), с [допълнително разрешение](LICENSE-EXCEPTION.md) за зареждане на модула VISION AIgent Pro. Компоненти на трети страни: [NOTICE](NOTICE).
+
+---
+
+## English
+
+**VISION AIgent** is a lightweight personal AI chat that runs on your own computer in the browser. It connects to cloud models (DeepSeek, Google Gemini, xAI Grok and other compatible services) and optionally to local models.
+
+### Features
+- Token-by-token streaming, Stop button, web search, image input
+- **🔑 API keys** panel for several providers
+- Memory, skills (with approval), conversation summaries, context modes
+- Plugins (MCP): YouTube, Browser, GitHub
+- Voice: read answers aloud (only when you press 🔊), dictation, conversation mode, Telegram
+- **Incognito chats** — plain chat without memory or instructions
+- Interface language: **BG | EN | RU**
+- Semi-transparent crystal Vision face behind the text (original design)
+
+### Free and Pro
+
+| | Free | Pro (one-time 9.70 $) |
+|---|---|---|
+| All chat features | ✔ | ✔ |
+| Crystal face behind the text | ✔ still | ✔ |
+| Breathing, blinking, gaze following the mouse | — | ✔ |
+| Lips in sync with the voice | — | ✔ |
+| Glowing golden stone and neural lines on the face | — | ✔ |
+| Living filaments across the whole window | — | ✔ |
+| Future Pro improvements, delivered automatically | — | ✔ |
+| License | GNU AGPL-3.0 | proprietary (EULA) |
+
+Pro is enabled with a **Pro key**: Settings → "Pro key" → "Activate". Without internet, Pro keeps working for up to 14 days after the last successful check. The key is stored only on your computer.
+
+[Buy VISION AIgent Pro — $9.70](https://buy.polar.sh/polar_cl_YAaMU7pdYhQojApQJ8LDRA8qdigfXgrHWsFeb00nGv1). VISION AIgent Pro is sold through [Polar](https://polar.sh/), the merchant of record, which handles payments and VAT. Each key allows up to 3 active computers; free a slot with "Deactivate". Buyers find their key in the Polar customer portal. Support: [support@tomorrowdynamics.com](mailto:support@tomorrowdynamics.com).
+
+### Installation
+Requires **Python 3.10+**.
+```bash
+git clone https://github.com/teofiliuss/vision-aigent.git
+cd vision-aigent
+pip install -r requirements.txt
+cp config.example.json config.json
+cp agent-config.example.json agent-config.json
+python start_chat.py
+```
+Then open http://127.0.0.1:8800/ and enter your keys in **🔑 API keys**.
+
+### Your name
+
+Open **Settings** and enter **Your name** if you want Vision to address you by name. This is optional and empty by default; when empty, Vision addresses you neutrally. You can also set "user_name" in config.json; a value saved in Settings takes priority. The name is stored only on your computer and is not included in incognito prompts. The header shows your configured computer name or this computer's hostname.
+
+### Updates
+The app checks GitHub Releases and shows a notice when a new version exists. It updates only when you press "Update now"; a backup is made first, and chats, memory and settings are not touched.
+
+### Authorship and name
+VISION AIgent was first created on **23 December 2026**.
+"VISION AIgent" (Bulgarian: "ВИЖЪН AIGENT") is the product name of Sasho Lambrev Nikolov. The Vision face is an original design.
+
+License: [GNU AGPL-3.0](LICENSE), with an [additional permission](LICENSE-EXCEPTION.md) for loading the VISION AIgent Pro module. Third-party components: [NOTICE](NOTICE).
+
+---
+
+## Русский
+Интерфейс переключается на русский кнопкой **RU**. Установка — как описано выше.
+
+## Разпространявана версия
+
+Тази версия не включва edge-tts и търсенето ddgs. Четенето на глас е през ElevenLabs с ваш ключ или през гласа на браузъра. YouTube плъгинът е изключен по подразбиране; включете го само ако искате, и имайте предвид условията на YouTube.
+
+Анимираното лице е включено през първите 24 часа от първото пускане. След това лицето остава неподвижно, докато не се активира VISION AIgent Pro. Пробният период ползва същия Pro модул, който трябва да е в папка `pro/` или да може да се изтегли.
 
 ## Distributed edition
 
 This edition does not include edge-tts or ddgs search. Speech uses ElevenLabs with your own key, or the browser voice. The YouTube plugin is off by default and is optional.
 
-## Your name
-
-Open **Settings** and enter **Your name** if you want Vision to address you by name. This is optional and empty by default; when empty, Vision addresses you neutrally. You can also set "user_name" in config.json; a value saved in Settings takes priority. The name is stored only on your computer and is not included in incognito prompts. The header shows your configured computer name or this computer's hostname.
-
-## Updates
-
-The app checks [GitHub Releases](https://github.com/teofiliuss/vision-aigent/releases) and shows a notice when a new version exists. It updates only when you press **Update now**. A backup is made first, and chats, memory and settings are not touched. See [CHANGELOG.md](CHANGELOG.md) for release history.
-
-## Feedback
-
-Use the built-in feedback form or open an [issue](https://github.com/teofiliuss/vision-aigent/issues). You can also contact support at [support@tomorrowdynamics.com](mailto:support@tomorrowdynamics.com). Please do not include API keys or private conversations in public reports.
-
-## License and authorship
-
-The core is licensed under [GNU AGPL-3.0](LICENSE), with the [additional permission in LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md) for loading the separate VISION AIgent Pro module. Third-party components are listed in [NOTICE](NOTICE).
-
-VISION AIgent was first created on **23 December 2026**. This public repository starts with the cleaned 1.2.1 release as a single initial commit. "VISION AIgent" (Bulgarian: "ВИЖЪН AIGENT") is the product name of Sasho Lambrev Nikolov. The Vision face is an original design.
-
----
-
-## Български
-
-**ВИЖЪН AIGENT (VISION AIgent)** е личен ИИ агент, който работи на вашия компютър. Свързва се с облачни модели (DeepSeek, Google Gemini, xAI Grok и други съвместими услуги) и с локални модели през LM Studio и Jan. Поддържа инструменти, памет, умения, MCP плъгини, гласов разговор, Telegram, инкогнито разговори и 44 езика.
-
-Подробности: [tomorrowdynamics.com/vision-aigent.html](https://tomorrowdynamics.com/vision-aigent.html).
-
-Това хранилище съдържа безплатната основна част с неподвижно кристално лице. **Живото анимирано лице е част от VISION AIgent Pro** и не е включено тук.
-
-[Купи VISION AIgent Pro — 9,70 $](https://buy.polar.sh/polar_cl_YAaMU7pdYhQojApQJ8LDRA8qdigfXgrHWsFeb00nGv1). VISION AIgent Pro се продава чрез [Polar](https://polar.sh/), който е официалният продавач (merchant of record) и обработва плащанията и ДДС. Всеки ключ позволява до 3 активни компютъра. Поддръжка: [support@tomorrowdynamics.com](mailto:support@tomorrowdynamics.com).
-
-За инсталиране е нужен **Python 3.10+**. Изпълнете командите от раздела „Getting started“, отворете http://127.0.0.1:8800/ и въведете ключовете си в **🔑 API ключове** или свържете локален модел.
-
-Основната програма е под лиценз [GNU AGPL-3.0](LICENSE), с [допълнителното разрешение в LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md) за зареждане на отделния модул VISION AIgent Pro.
-
-© 2026 Сашо Ламбрев Николов — VISION AIgent
+The animated face is available for 24 hours from the first launch. After that the face stays still until VISION AIgent Pro is activated. The trial uses the same Pro module, which must be present in `pro/` or downloadable.
 
 В **Настройки → Вашето име** можете по желание да въведете името си. Ако полето е празно, Вижън се обръща към вас неутрално.
+
+## TURBO (VISION AIgent Pro)
+
+TURBO е част от VISION AIgent Pro и работи при активен Pro ключ или през 24-часовия пробен период. Изданието за изтегляне включва модула Pro в папка `pro/`, така че новата инсталация получава пълния пробен период. Модулът Pro е затворен и е под LICENSE-PRO.txt; след пробния период изисква ключ.
+
+При първото пускане на TURBO, ако липсват нужните компоненти, TURBO показва карта с въпрос за разрешение. След „Разреши“ изтегля преносим Node.js от nodejs.org (проверен с официалния SHASUMS256), двигателя DeepSeek Harness `@deepseek-ai/dsh 0.4.0-rc.2` и `playwright-core` само в папката `turbo-data/` на приложението. Не са нужни администраторски права и системният PATH не се променя. Браузърът на TURBO използва Microsoft Edge. Напредъкът се вижда в панела на TURBO; при грешка има бутон „Опитай отново“. Windows, macOS и Linux се поддържат; на macOS и Linux трябва да е инсталиран Microsoft Edge.
+
+## TURBO (VISION AIgent Pro)
+
+TURBO is part of VISION AIgent Pro and works with an active Pro key or during the 24-hour trial. The download includes the Pro module in the `pro/` folder, so a new installation gets the full trial. The Pro module is closed source under LICENSE-PRO.txt and requires a key after the trial.
+
+On the first TURBO run, if required components are missing, TURBO shows a permission card. After "Allow" it downloads a portable Node.js from nodejs.org (verified with the official SHASUMS256), the DeepSeek Harness engine `@deepseek-ai/dsh 0.4.0-rc.2` and `playwright-core`, only into the app's `turbo-data/` folder. No administrator rights are needed and the system PATH is not changed. The TURBO browser uses Microsoft Edge. Progress is shown in the TURBO panel; if setup fails, a "Try again" button is shown. Windows, macOS and Linux are supported; on macOS and Linux Microsoft Edge must be installed.

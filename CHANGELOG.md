@@ -2,6 +2,14 @@
 
 © 2026 Сашо Ламбрев Николов — VISION AIgent
 
+## 1.4.1 — 01.01.2027
+- Изданието за изтегляне включва модула VISION AIgent Pro 1.4.1, така че нова инсталация получава пълния 24-часов пробен период: живо лице, TURBO, автоматичен избор на режим, дълбоко мислене и правила за поведение. Модулът Pro остава затворен (pro/LICENSE-PRO.txt) и след пробния период изисква ключ.
+- Обновяването на основната програма добавя включения модул Pro само ако липсва или е по-стар; по-нов модул от сървъра за Pro обновления не се заменя.
+- The download includes the VISION AIgent Pro 1.4.1 module, so a new installation gets the full 24-hour trial: live face, TURBO, automatic mode selection, deep thinking and behavior rules. The Pro module stays closed source (pro/LICENSE-PRO.txt) and requires a key after the trial.
+- A core update adds the bundled Pro module only if it is missing or older; a newer module from the Pro update server is not replaced.
+- При първото пускане на TURBO, ако липсват компоненти, се показва една карта за разрешение (Разреши / Откажи). След разрешение се изтеглят преносим Node.js от nodejs.org (проверен с SHASUMS256), @deepseek-ai/dsh 0.4.0-rc.2 и playwright-core само в turbo-data/, без администраторски права и без промяна на PATH. Напредъкът е в панела на TURBO; при грешка има „Опитай отново“. Ако Microsoft Edge липсва, се показва съобщение.
+- On the first TURBO run, if components are missing, one permission card is shown (Allow / Deny). After approval, a portable Node.js from nodejs.org (verified with SHASUMS256), @deepseek-ai/dsh 0.4.0-rc.2 and playwright-core are downloaded only into turbo-data/, without administrator rights and without changing PATH. Progress is shown in the TURBO panel; if setup fails there is "Try again". If Microsoft Edge is missing, a message is shown.
+
 ## 1.4.0 — 01.01.2027
 - Поддръжка на Pro функциите от VISION AIgent Pro 1.4.0: модулът Pro вече може да носи и сървърни функции, които се включват само при активен Pro лиценз или през 24-часовия пробен период. След края на пробния период те се изключват, а записаните данни се запазват.
 - Гласов разговор: фразата „момент да помисля“ се казва само ако отговорът не е започнал до 3 секунди; след нея отговорът се изговаря в същата опашка.

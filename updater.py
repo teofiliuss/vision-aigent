@@ -123,7 +123,19 @@ def _safe_member(name: str) -> str | None:
     if rel.startswith(PROGRAM_DIRS) and not rel.endswith("/"):
         if Path(rel).suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".svg", ".css", ".js", ".ico", ".md", ".txt"):
             return rel
+    if rel in PRO_BUNDLE_FILES:
+        return rel
     return None
+
+
+PRO_BUNDLE_FILES = ("pro/vision-pro.js", "pro/pro-version.json", "pro/LICENSE-PRO.txt")
+
+
+def _pro_bundle_version(meta: bytes | None) -> tuple:
+    try:
+        return _vt(str(json.loads((meta or b"{}").decode("utf-8", "replace")).get("version") or "0"))
+    except Exception:
+        return (0,)
 
 
 def install() -> dict:
@@ -174,8 +186,23 @@ def install() -> dict:
                 b = backup / rel
                 b.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(dst, b)
+        # Bundled Pro module: install only if missing or older than the copy in this release.
+        # A newer Pro module received from the Pro update server is never replaced by an older bundled copy.
+        bundled_pro = files.get("pro/vision-pro.js")
+        if bundled_pro is not None:
+            installed = HERE / "pro" / "vision-pro.js"
+            installed_meta = HERE / "pro" / "pro-version.json"
+            keep = installed.exists() and installed_meta.exists() and \
+                _pro_bundle_version(installed_meta.read_bytes()) >= _pro_bundle_version(files.get("pro/pro-version.json"))
+            if keep or b"VisionFaceHost" not in bundled_pro:
+                for rel in PRO_BUNDLE_FILES:
+                    files.pop(rel, None)
         for rel, content in sorted(files.items()):
             dst = HERE / rel
+            if rel in PRO_BUNDLE_FILES and dst.exists():
+                b = backup / rel
+                b.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dst, b)
             dst.parent.mkdir(parents=True, exist_ok=True)
             tmp = dst.with_name(dst.name + ".update-tmp")
             tmp.write_bytes(content)
