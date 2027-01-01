@@ -693,3 +693,111 @@ def _start_pro_update_async(force: bool = False) -> None:
 def start_background() -> None:
     """При стартиране: проверка на лиценза и Pro обновление (всяко най-много веднъж дневно)."""
     _start_pro_update_async(force=False)
+
+
+# ── Pro функции 1.4.0 (TURBO, автоматичен избор, дълбоко мислене, правила за поведение) ──
+# Доставят се вътре в pro/vision-pro.js като base64 ZIP между маркерите по-долу.
+# Разархивират се в pro/modules/ и се зареждат само при активен Pro лиценз ИЛИ активен 24-часов пробен период.
+PRO_MODULES = PRO_DIR / "modules"
+PAYLOAD_BEGIN = "/*VISION_PRO_PAYLOAD_V1"
+PAYLOAD_END = "VISION_PRO_PAYLOAD_END*/"
+_FEATURES: dict = {"loaded": False, "version": "", "error": ""}
+_FEATURES_LOCK = threading.RLock()
+
+
+def features_allowed() -> bool:
+    """True for a valid Pro license and, exactly the same, during the 24-hour trial."""
+    return bool(animation_allowed())
+
+
+def _extract_payload() -> bool:
+    import base64
+    import io
+    import zipfile
+    if not bundle_info()["available"]:
+        return False
+    text = PRO_BUNDLE.read_text(encoding="utf-8", errors="replace")
+    a = text.find(PAYLOAD_BEGIN)
+    if a < 0:
+        return False
+    b = text.find(PAYLOAD_END, a)
+    if b < 0:
+        return False
+    blob = "".join(text[a + len(PAYLOAD_BEGIN):b].split())
+    data = base64.b64decode(blob)
+    version = bundle_info()["version"]
+    stamp = PRO_MODULES / ".bundle-sha256"
+    digest = hashlib.sha256(data).hexdigest()
+    if stamp.exists() and stamp.read_text(encoding="utf-8").strip() == digest and (PRO_MODULES / "turbo.py").exists():
+        return True
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for info in z.infolist():
+            name = info.filename
+            parts = Path(name).parts
+            if name.startswith(("/", "\\")) or ".." in parts or ":" in name:
+                raise ValueError("unsafe path in Pro payload")
+        PRO_MODULES.mkdir(parents=True, exist_ok=True)
+        for info in z.infolist():
+            if info.filename.endswith("/"):
+                continue
+            dest = PRO_MODULES / info.filename
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(z.read(info))
+    stamp.write_text(digest + "\n", encoding="utf-8")
+    (PRO_MODULES / ".bundle-version").write_text(version + "\n", encoding="utf-8")
+    return True
+
+
+def _import_module(name: str):
+    import importlib.util
+    import sys
+    path = PRO_MODULES / (name + ".py")
+    modname = "vision_pro_" + name
+    spec = importlib.util.spec_from_file_location(modname, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[modname] = mod
+    spec.loader.exec_module(mod)
+    sys.modules[name] = mod  # so "import turbo" / "import behavior_rules" inside the modules resolve here
+    return mod
+
+
+def load_features(force: bool = False) -> dict:
+    """Extract and import the Pro feature modules. Files are kept on disk regardless of license state."""
+    with _FEATURES_LOCK:
+        if _FEATURES["loaded"] and not force:
+            return dict(_FEATURES)
+        try:
+            if not _extract_payload():
+                _FEATURES.update(loaded=False, error="pro module not installed")
+                return dict(_FEATURES)
+            import sys
+            if str(HERE) not in sys.path:
+                sys.path.insert(0, str(HERE))
+            _import_module("behavior_rules")
+            _import_module("turbo")
+            _FEATURES.update(loaded=True, version=bundle_info()["version"], error="")
+        except Exception as e:
+            _FEATURES.update(loaded=False, error=type(e).__name__ + ": " + str(e)[:200])
+        return dict(_FEATURES)
+
+
+def feature_module(name: str):
+    """Return a loaded Pro feature module only when Pro (or the trial) is active."""
+    if not features_allowed():
+        return None
+    if not load_features()["loaded"]:
+        return None
+    import sys
+    return sys.modules.get("vision_pro_" + name)
+
+
+def features_ui() -> str | None:
+    if not features_allowed():
+        return None
+    if not load_features()["loaded"]:
+        return None
+    p = PRO_MODULES / "features.html"
+    try:
+        return p.read_text(encoding="utf-8")
+    except Exception:
+        return None

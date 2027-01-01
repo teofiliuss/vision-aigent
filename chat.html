@@ -1151,6 +1151,7 @@
   function projOpen() { try { return JSON.parse(localStorage.getItem(LS_PROJ_OPEN) || "{}") || {}; } catch (e) { return {}; } }
   function setProjOpen(id, v) { const o = projOpen(); o[id] = !!v; localStorage.setItem(LS_PROJ_OPEN, JSON.stringify(o)); }
   let currentId = null;
+  window.__visionGetChatId = function () { return currentId; };
   let incognitoMode = false; // текущият разговор е инкогнито
   let incognitoChats = [];
   let messages = [];
@@ -2195,6 +2196,7 @@
   }
   // обновява само пишещия се отговор, без да прерисува целия разговор
   function updateLive(asst) {
+    if (conv.syncFiller) conv.syncFiller();
     let wrap = logEl.querySelector(".msg.assistant:last-child");
     if (!wrap) { renderMessages(); wrap = logEl.querySelector(".msg.assistant:last-child"); }
     if (!wrap) return;
@@ -2406,6 +2408,7 @@
         asst.content = e.message || String(e);
       }
     } finally {
+      if (opts.voice && conv.cancelFiller) conv.cancelFiller();
       localStream = false;
       busy = messages.some((m) => m.pending);
       abortCtl = null;
@@ -2685,7 +2688,36 @@
     const seq = speakSeq;
     let taken = 0, finished = false, skipped = false;
     const queue = [];
-    conv.skip = () => { skipped = true; stopSpeaking(); if (conv.wake) conv.wake(); };
+    const FILLER_DELAY_MS = 3000;
+    const FILLERS = ["Момент да помисля…", "Нека помисля и ще ти отговоря.", "Дай ми момент да помисля…", "Секунда, да помисля малко."];
+    const fillerMessage = messages[idx];
+    let fillerTimer = null, fillerDone = false;
+    const clearFillerTimer = () => {
+      if (fillerTimer !== null) { clearTimeout(fillerTimer); fillerTimer = null; }
+    };
+    const cancelFiller = () => { fillerDone = true; clearFillerTimer(); };
+    const fillerActive = () => conv.on && !skipped && !finished && seq === speakSeq && fillerMessage && fillerMessage.pending && !fillerMessage.error;
+    const syncFiller = () => {
+      if (fillerDone) return;
+      if (!fillerActive() || String(fillerMessage.content || "").trim()) { cancelFiller(); return; }
+      if (fillerTimer === null && /🧠\s*мисл/i.test(fillerMessage.progress || "")) {
+        fillerTimer = setTimeout(() => {
+          fillerTimer = null;
+          fillerDone = true;
+          if (fillerActive() && !String(fillerMessage.content || "").trim()) {
+            enqueue(FILLERS[Math.floor(Math.random() * FILLERS.length)]);
+          }
+        }, FILLER_DELAY_MS);
+      }
+    };
+    conv.syncFiller = syncFiller;
+    conv.cancelFiller = cancelFiller;
+    conv.skip = () => { skipped = true; cancelFiller(); stopSpeaking(); if (conv.wake) conv.wake(); };
+    conv.enqueue = (text) => {
+      if (!conv.on || skipped || seq !== speakSeq) return false;
+      enqueue(text);
+      return true;
+    };
     const enqueue = (part) => {
       part = sanitizeSpeech(part);
       if (!/[\p{L}\p{N}]/u.test(part)) return;
@@ -2708,7 +2740,7 @@
     const player = (async () => {
       let n = 0;
       while (conv.on && !skipped) {
-        if (n >= queue.length) { if (finished) break; await sleep(80); continue; }
+        if (n >= queue.length) { if (finished) break; if (n > 0) convState("convThinking"); await sleep(80); continue; }
         const item = queue[n++];
         const res = await item.res;
         if (!conv.on || skipped || seq !== speakSeq) break;
@@ -2732,12 +2764,14 @@
     while (conv.on && !skipped) {
       const m = messages[idx];
       if (!m || !m.pending) break;
+      syncFiller();
       cut(false); await sleep(120);
     }
     if (conv.on && !skipped) cut(true);
     finished = true;
     await player;
-    conv.skip = null; conv.wake = null;
+    cancelFiller();
+    conv.skip = null; conv.wake = null; conv.enqueue = null; conv.syncFiller = null; conv.cancelFiller = null;
   }
   async function convLoop(turn) {
     const heardEl = document.getElementById("convHeard");
@@ -2801,6 +2835,7 @@
   function stopConv() {
     if (!conv.on) return;
     conv.on = false;
+    if (conv.cancelFiller) conv.cancelFiller();
     try { if (conv.rec && conv.rec.state !== "inactive") conv.rec.stop(); } catch (e) {}
     stopSpeaking();
     if (conv.wake) conv.wake();
@@ -2815,6 +2850,21 @@
   document.getElementById("btnConv").addEventListener("click", () => { if (conv.on) stopConv(); else startConv(); });
   document.getElementById("convStop").addEventListener("click", stopConv);
   document.getElementById("convSkip").addEventListener("click", () => { if (conv.skip) conv.skip(); });
+
+  window.__visionVoiceBridge = {
+    convOn: () => !!conv.on,
+    syncFiller: () => { if (conv.syncFiller) conv.syncFiller(); },
+    enqueue: (text) => { try { return !!(conv.enqueue && conv.enqueue(String(text || ""))); } catch (e) { return false; } },
+    speak: (text) => {
+      try {
+        const s = String(text || "");
+        if (conv.enqueue && conv.enqueue(s)) return;
+        stopSpeaking();
+        playText(s, speakSeq, () => {}, () => {});
+      } catch (e) {}
+    },
+    pending: () => { for (let i = messages.length - 1; i >= 0; i--) { if (messages[i].role === "assistant") return messages[i]; } return null; }
+  };
 
   function stopMic() { if (micRec) { micRec.stop(); return; } listening = false; btnMic.classList.remove("on"); btnMic.textContent = "🎤"; try { rec && rec.stop(); } catch (e) {} }
   function startMic() {
@@ -4593,7 +4643,27 @@
   else bindFeedback();
 
   boot();
-  visionLoadPro();
+  visionLoadPro().then(() => visionLoadProFeatures()).catch(() => {});
+  async function visionLoadProFeatures() {
+    // VISION AIgent Pro 1.4.0 features (TURBO, automatic mode, behavior rules). Served only for Pro or the 24h trial.
+    try {
+      const r = await fetch("/pro/features", { cache: "no-store" });
+      if (!r.ok) return;
+      const html = await r.text();
+      if (!html || document.getElementById("turbo-style")) return;
+      const tpl = document.createElement("template");
+      tpl.innerHTML = html;
+      const scripts = [];
+      tpl.content.querySelectorAll("script").forEach((old) => { scripts.push(old.textContent || ""); old.remove(); });
+      document.body.appendChild(tpl.content);
+      for (const code of scripts) {
+        const sc = document.createElement("script");
+        sc.textContent = code;
+        document.body.appendChild(sc);
+      }
+      window.VisionEdition.features = true;
+    } catch (e) {}
+  }
   setTimeout(coreUpdateCheck, 4000);
 })();
 </script>

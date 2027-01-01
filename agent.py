@@ -3439,6 +3439,13 @@ def inject_personality_core(body: dict) -> dict:
             msgs.insert(0, {"role": "system", "content": PERSONALITY_CORE})
         out = dict(body)
         out["messages"] = msgs
+        try:
+            import pro_license
+            _bh = pro_license.feature_module("behavior_rules")
+            if _bh is not None:
+                out = _bh.inject(out)
+        except Exception:
+            pass
         return out
     except Exception:
         return body

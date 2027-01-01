@@ -2,6 +2,12 @@
 
 © 2026 Сашо Ламбрев Николов — VISION AIgent
 
+## 1.4.0 — 01.01.2027
+- Поддръжка на Pro функциите от VISION AIgent Pro 1.4.0: модулът Pro вече може да носи и сървърни функции, които се включват само при активен Pro лиценз или през 24-часовия пробен период. След края на пробния период те се изключват, а записаните данни се запазват.
+- Гласов разговор: фразата „момент да помисля“ се казва само ако отговорът не е започнал до 3 секунди; след нея отговорът се изговаря в същата опашка.
+- Support for the VISION AIgent Pro 1.4.0 features: the Pro module can now carry server-side features, enabled only with an active Pro license or during the 24-hour trial. After the trial ends they lock, and saved data is kept.
+- Voice conversation: the "let me think" filler is spoken only if the answer has not started within 3 seconds; the answer is then spoken in the same queue.
+
 ## 1.3.1 — 01.01.2027
 - Вградени настройки за покупка и активиране на VISION AIgent Pro чрез Polar; автоматични Pro обновления от сървъра за обновления.
 - Built-in settings for purchasing and activating VISION AIgent Pro through Polar; automatic Pro updates from the update server.

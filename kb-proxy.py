@@ -1233,6 +1233,12 @@ def prepare_upstream_body(body: dict, headers: dict | None = None) -> dict:
     out = inject_corrections(out, headers)
     out = inject_emotion_hint(out)
     out = agent.inject_personality_core(out)
+    try:
+        _bh_p = _pro_behavior()
+        if _bh_p is not None and not (body.get("incognito") or is_incognito_id(body.get("chat_id"))):
+            out = _bh_p.inject(out)
+    except Exception:
+        pass
     return out
 
 
@@ -2139,6 +2145,9 @@ def job_public(job: dict, queue_position: int | None = None) -> dict:
         "tokens": job.get("tokens"),
         "queue_position": pos,
         "emotions": list(job.get("emotions") or []),
+        "turbo": job.get("turbo"),
+        "route": job.get("route") or "",
+        "turbo_plan": job.get("turbo_plan"),
     }
 
 
@@ -2178,6 +2187,9 @@ def _stats_line(text: str, elapsed: float, ttft: float | None, usage_tokens: int
 
 
 def persist_job_to_chat(job: dict, final: bool = False) -> None:
+    _bp = job.get("behavior_prefix")
+    if _bp and final and job.get("content") and not str(job.get("content")).startswith(_bp):
+        job["content"] = _bp + "\n\n" + str(job.get("content"))
     cid = job.get("chat_id")
     if not cid:
         return
@@ -2377,6 +2389,13 @@ def cancel_job(job_id: str) -> dict | None:
     if not job:
         return None
     job["cancel"] = True
+    try:
+        _tb_c = _pro_turbo()
+        _tr = _tb_c.find_run(job_id) if _tb_c is not None else None
+        if _tr is not None:
+            _tr.stop()
+    except Exception:
+        pass
     if job.get("status") == "queued":
         with JOB_LOCK:
             try:
@@ -2445,7 +2464,7 @@ def run_agent_job(job: dict) -> None:
     job["_t0"] = time.perf_counter()
     model = body.get("model") or ""
     voice_chat = _truthy(body.get("voice_chat"))
-    if voice_chat and model.endswith("-thinking"):
+    if voice_chat and model.endswith("-thinking") and not body.get("route_deep"):
         model = body["model"] = model[: -len("-thinking")]  # в гласов разговор — без „мислене“, за бързина
     body["_ctx_full"] = agent.context_mode_for(model) == "full"
     if not agent.local_provider(model) and agent.local_status().get("loaded"):
@@ -2536,7 +2555,384 @@ def default_cloud_model() -> str:
     return m if agent.is_cloud(m) and not agent.local_provider(m) else "gemini/gemini-3.5-flash-lite"
 
 
+# ── VISION AIgent Pro 1.4.0 features (loaded from the Pro module; active license or 24h trial) ──
+def _pro_turbo():
+    try:
+        return pro_license.feature_module("turbo")
+    except Exception:
+        return None
+
+
+def _pro_behavior():
+    try:
+        return pro_license.feature_module("behavior_rules")
+    except Exception:
+        return None
+
+
+_YES_RE = re.compile(r"^\s*(да|давай|одобрявам|одобри|одобрено|действай|продължи|продължавай|започвай|разбира\s+се|добре|ок|окей|yes|ok|go)\s*[.!]*\s*$", re.I)
+_NO_RE = re.compile(r"^\s*(не|откажи|отказвам|отказ|спри|недей|не\s+одобрявам|отмени|no|cancel)\s*[.!]*\s*$", re.I)
+
+
+def _turbo_revoke_in_chat(job: dict) -> bool:
+    """Phase 2: natural-language revocation of TURBO permissions in normal chat."""
+    _tb = _pro_turbo()
+    if _tb is None:
+        return False
+    try:
+        msgs = (job.get("body") or {}).get("messages") or []
+        last = ""
+        for m in reversed(msgs):
+            if isinstance(m, dict) and m.get("role") == "user":
+                c = m.get("content")
+                last = c if isinstance(c, str) else " ".join(str(p.get("text") or "") for p in c if isinstance(p, dict)) if isinstance(c, list) else ""
+                break
+        kw = _tb.parse_revoke_phrase(last)
+        if not kw:
+            return False
+        job["status"] = "running"
+        job["content"] = _tb.revoke_reply(kw)
+        job["stats"] = "🔐 ТУРБО разрешения"
+        job["status"] = "done"
+        job["progress"] = ""
+        job["updated"] = _now()
+        try:
+            persist_job_to_chat(job, final=True)
+        except Exception:
+            pass
+        job_notify(job)
+        return True
+    except Exception:
+        return False
+
+
+# ---------------- automatic routing chat <-> TURBO ----------------
+import threading as _ar_threading
+
+AUTO_ACK_BG = "Поемам задачата — пускам TURBO."
+
+_TASK_RE = re.compile(
+    r"(направи|направете|създай|създайте|генерирай|изгради|програмирай|кодирай|"
+    r"редактирай|промени|поправи|оправи|преименувай|организирай|подреди|премести|копирай|разархивирай|архивирай|"
+    r"стартирай|пусни|изпълни|инсталирай|деинсталирай|изтегли|свали|качи|конвертирай|компресирай|"
+    r"отвори\s+(сайта|страницата|https?://|www\.)|влез\s+в\s+сайта|автоматизирай|"
+    r"насрочи|планирай\s+задача|сложи\s+напомняне|напомни\s+ми\s+в|добави\s+задача\s+по\s+график|"
+    r"\b(make|create|build|generate|edit|modify|fix|rename|organize|move|copy|run|launch|install|download|convert|schedule|automate)\b)",
+    re.I)
+_CHAT_RE = re.compile(
+    r"^\s*(разкажи|разкажете|обясни|обяснете|какво|как|колко|кога|къде|защо|кой|коя|кое|кои|дали|"
+    r"здравей|здрасти|добър\s+(ден|вечер)|добро\s+утро|благодаря|мерси|как\s+си|"
+    r"посъветвай|препоръчай|преведи|обобщи|опиши|"
+    r"напиши\s+(ми\s+)?(стихотворение|стих|поема|приказка|история|разказ|есе|писмо|текст|песен|шега|виц)|"
+    r"съчини|измисли\s+(ми\s+)?(история|приказка|стих)|"
+    r"\b(tell|explain|what|why|how|when|where|who|hello|hi|thanks|translate|summarize)\b)",
+    re.I)
+_CODE_OBJ_RE = re.compile(r"(файл|папк|игра|приложение|програма|скрипт|сайт|страница|html|код|таблица|документ|\.py|\.html|\.txt|компютър|браузър|работната)", re.I)
+
+_DEEP_FORCE_RE = re.compile(r"(помисли\s+(добре|внимателно|задълбочено)|задълбочено|задълбочен\s+анализ|обмисли\s+(добре|внимателно)|think\s+(carefully|deeply|step\s+by\s+step))", re.I)
+_DEEP_RE = re.compile(r"(квантов|заплитане|суперпозици|относителност|термодинами|ентропи|физика|физичн|изобрет|инженер|математическ\w*\s+доказател|докажи|сравни|сравнение|предимства\s+и\s+недостатъци|плюсове\s+и\s+минуси|анализирай|анализ\s+на|стъпка\s+по\s+стъпка|логическ|парадокс|алгоритъм|сложност|вероятност|(quantum|entanglement|physics|engineering|invention|compare|analy[sz]e|prove))", re.I)
+
+_YES_RE = re.compile(r"^\s*(да|давай|одобрявам|одобри|одобрено|действай|продължи|продължавай|започвай|разбира\s+се|добре|ок|окей|yes|ok|go)\s*[.!]*\s*$", re.I)
+_NO_RE = re.compile(r"^\s*(не|откажи|отказвам|отказ|спри|недей|не\s+одобрявам|отмени|no|cancel)\s*[.!]*\s*$", re.I)
+
+
+def _last_user_text(body: dict) -> str:
+    for m in reversed(body.get("messages") or []):
+        if isinstance(m, dict) and m.get("role") == "user":
+            c = m.get("content")
+            if isinstance(c, str):
+                return c.strip()
+            if isinstance(c, list):
+                return " ".join(str(p.get("text") or "") for p in c if isinstance(p, dict)).strip()
+            return ""
+    return ""
+
+
+def _heuristic_intent(text: str) -> str | None:
+    t = (text or "").strip()
+    if not t:
+        return "chat"
+    if len(t) > 1500:
+        return None
+    chat = bool(_CHAT_RE.search(t))
+    task = bool(_TASK_RE.search(t))
+    if chat and not task:
+        return "chat"
+    if task and not chat:
+        # "напиши ми програма" etc. are tasks; plain questions ending with ? stay ambiguous
+        if t.endswith("?") and not _CODE_OBJ_RE.search(t):
+            return None
+        return "task"
+    if chat and task:
+        return None
+    if t.endswith("?"):
+        return "chat"
+    return None
+
+
+def _model_intent(text: str) -> str | None:
+    import agent
+    msgs = [
+        {"role": "system", "content": (
+            "Classify the user's message to an assistant. Reply with exactly one word: TASK, DEEP or CHAT.\n"
+            "TASK = the user asks the assistant to DO, CREATE, MODIFY or RUN something on the computer or on the web: "
+            "make a game/app/program/file, write code, edit/organize/rename files or folders, run or install programs, "
+            "open/browse/automate a website, schedule a task or reminder.\n"
+            "DEEP = complex questions that need deeper reasoning: quantum mechanics, physics, inventions, engineering ideas, "
+            "multi-step analysis, comparisons, proofs, logic problems.\n"
+            "CHAT = simple questions, explanations, stories, fairy tales, poems, essays, advice, translation, summaries, small talk, "
+            "even if the answer would be long creative text.\n"
+            "If unsure, answer CHAT.")},
+        {"role": "user", "content": text[:1500]},
+    ]
+    box = {}
+    def go():
+        try:
+            msg, _u, _m = agent.call_cloud("deepseek/deepseek-flash", msgs, None, 0.0, 4)
+            box["t"] = _last_text(msg.get("content"))
+        except Exception as e:
+            box["e"] = type(e).__name__
+    th = _ar_threading.Thread(target=go, daemon=True)
+    th.start()
+    th.join(5.0)
+    out = str(box.get("t") or "").strip().upper()
+    if out.startswith("TASK"):
+        return "task"
+    if out.startswith("DEEP"):
+        return "deep"
+    if out.startswith("CHAT"):
+        return "chat"
+    return None
+
+
+def _last_text(c) -> str:
+    if isinstance(c, str):
+        return c
+    if isinstance(c, list):
+        return " ".join(str(p.get("text") or "") for p in c if isinstance(p, dict))
+    return str(c or "")
+
+
+def classify_intent(text: str) -> tuple[str, str]:
+    t = (text or "").strip()
+    if _DEEP_FORCE_RE.search(t):
+        return "deep", "phrase"
+    h = _heuristic_intent(t)
+    if h == "task":
+        return h, "heuristic"
+    if h == "chat":
+        if _DEEP_RE.search(t) and len(t) > 25:
+            return "deep", "heuristic"
+        return h, "heuristic"
+    m = _model_intent(t)
+    if m:
+        return m, "model"
+    if _DEEP_RE.search(t):
+        return "deep", "heuristic"
+    return "chat", "fallback"
+
+
+def _active_run_for_chat(chat_id: str):
+    _tb = _pro_turbo()
+    try:
+        with _tb.RUNS_LOCK:
+            vals = list(_tb.RUNS.values())
+    except Exception:
+        return None
+    seen = set()
+    found = None
+    for r in vals:
+        if id(r) in seen:
+            continue
+        seen.add(id(r))
+        if r.job.get("chat_id") == chat_id and r.phase in ("plan", "awaiting", "exec", "report"):
+            found = r
+    return found
+
+
+def _finish_direct(job: dict, text: str, stats: str) -> None:
+    job["status"] = "running"
+    job["content"] = text
+    job["stats"] = stats
+    job["status"] = "done"
+    job["progress"] = ""
+    job["updated"] = _now()
+    try:
+        persist_job_to_chat(job, final=True)
+    except Exception:
+        pass
+    job_notify(job)
+
+
+def _voice_plan_decision(job: dict, run, text: str) -> bool:
+    """Voice conversation while a TURBO plan waits: да/одобрявам/давай approves, не/откажи rejects."""
+    if run.phase != "awaiting":
+        return False
+    t = (text or "").strip()
+    if _YES_RE.match(t):
+        run.decide(True)
+        _finish_direct(job, "Добре, одобрявам плана и започвам изпълнението в TURBO.", "⚡ TURBO · одобрено с глас")
+        return True
+    if _NO_RE.match(t):
+        run.decide(False)
+        _finish_direct(job, "Добре, отказвам плана. Нищо не е изпълнено.", "⚡ TURBO · отказано с глас")
+        return True
+    # other remarks go to the plan as a revision request
+    run.add_message(t)
+    _finish_direct(job, "Предадох бележката ти към плана на TURBO.", "⚡ TURBO")
+    return True
+
+
+def _start_auto_turbo(job: dict, voice: bool) -> None:
+    _tb = _pro_turbo()
+    if _tb is None:
+        return
+    job["turbo_auto"] = True
+    body = job.get("body") or {}
+    body["turbo"] = True
+    body["turbo_auto"] = True
+    if True:  # run TURBO in the background so the chat worker stays free (typed and voice)
+        body["voice_chat"] = bool(voice)
+        ack = AUTO_ACK_BG
+        job["status"] = "running"
+        job["content"] = ack
+        job["stats"] = "⚡ TURBO · автоматично"
+        job["updated"] = _now()
+        job_notify(job)
+        bg = dict(job)
+        bg["id"] = "j" + uuid.uuid4().hex[:16]
+        bg["message_index"] = None
+        bg["cond"] = threading.Condition()
+        bg["status"] = "queued"
+        bg["content"] = ""
+        bg["cancel"] = False
+        bg["body"] = dict(body)
+        bg["turbo_auto"] = True
+        bg["turbo_voice"] = bool(voice)
+        with JOB_LOCK:
+            JOBS[bg["id"]] = bg
+        _finish_direct(job, ack, "⚡ TURBO · автоматично")
+        threading.Thread(target=_tb.start_run, args=(bg, sys.modules[__name__]), daemon=True).start()
+        return
+    job["content"] = AUTO_ACK_BG
+    job["stats"] = "⚡ TURBO · автоматично"
+    job_notify(job)
+    _tb.start_run(job, sys.modules[__name__])
+    # keep the acknowledgement visible above the final report
+    c = job.get("content") or ""
+    if c and not c.startswith(AUTO_ACK_BG):
+        job["content"] = AUTO_ACK_BG + "\n\n" + c
+        try:
+            persist_job_to_chat(job, final=True)
+        except Exception:
+            pass
+        job_notify(job)
+
+
+def auto_route(job: dict) -> bool:
+    _tb = _pro_turbo()
+    if _tb is None:
+        return False
+    body = job.get("body") or {}
+    if body.get("turbo_auto") is False or str(body.get("turbo_auto")).lower() in ("0", "false", "off"):
+        return False
+    if is_incognito_id(job.get("chat_id")) or body.get("incognito"):
+        return False
+    text = _last_user_text(body)
+    if not text:
+        return False
+    voice = _truthy(body.get("voice_chat"))
+    if voice:
+        run = _active_run_for_chat(job.get("chat_id") or "")
+        if run is not None and _voice_plan_decision(job, run, text):
+            return True
+        if run is not None:
+            return False
+    if _truthy(body.get("turbo")) and not voice:
+        return False  # manual TURBO button already handled
+    try:
+        if _tb.parse_revoke_phrase(text):
+            return False
+    except Exception:
+        pass
+    intent, how = classify_intent(text)
+    try:
+        agent.log_event("turbo_auto_route", intent=intent, how=how, voice=voice)
+    except Exception:
+        pass
+    job["route"] = "task" if intent == "task" else ("chat-deep" if intent == "deep" else "chat-fast")
+    if intent == "deep":
+        body["route_deep"] = True
+        m = str(body.get("model") or "")
+        if m.startswith("deepseek/") and not m.endswith("-thinking"):
+            body["model"] = m + "-thinking"
+        elif not m.startswith("deepseek/"):
+            body["model"] = "deepseek/deepseek-flash-thinking"
+        job["progress"] = "🧠 мисля…"
+        job_notify(job)
+        return False
+    if intent != "task":
+        return False
+    _start_auto_turbo(job, voice)
+    return True
+
+
+def _behavior_in_chat(job: dict) -> bool:
+    _bh = _pro_behavior()
+    if _bh is None:
+        return False
+    body = job.get("body") or {}
+    if is_incognito_id(job.get("chat_id")) or body.get("incognito"):
+        return False
+    text = _last_user_text(body)
+    if not text:
+        return False
+    try:
+        reply = _bh.handle_management(text)
+        if reply is not None:
+            _finish_direct(job, reply, "🧭 Характер и поведение")
+            return True
+        if _bh._INSTR_RE.search(text):
+            reply, question = _bh.handle_instruction(text)
+            if reply is None:
+                return False
+            if question:
+                msgs = body.get("messages") or []
+                for m in reversed(msgs):
+                    if isinstance(m, dict) and m.get("role") == "user":
+                        m["content"] = question
+                        break
+                job["behavior_prefix"] = reply
+                return False
+            _finish_direct(job, reply, "🧭 Характер и поведение")
+            return True
+    except Exception as e:
+        try:
+            agent.log_event("behavior_error", error=type(e).__name__)
+        except Exception:
+            pass
+    return False
+
+
 def run_job(job: dict) -> None:
+    _jbody = job.get("body") or {}
+    _bh_mod = _pro_behavior()
+    if _bh_mod is not None and _behavior_in_chat(job):
+        return
+    _tb_mod = _pro_turbo()
+    if _tb_mod is not None:
+        if _truthy(_jbody.get("turbo")) and not _truthy(_jbody.get("voice_chat")):
+            return _tb_mod.start_run(job, sys.modules[__name__])
+        if _turbo_revoke_in_chat(job):
+            return
+        try:
+            if auto_route(job):
+                return
+        except Exception as _e:
+            try:
+                agent.log_event("turbo_auto_route_error", error=type(_e).__name__)
+            except Exception:
+                pass
     if is_incognito_id(job.get("chat_id")):
         return run_incognito_job(job)
     if agent.is_cloud((job.get("body") or {}).get("model") or ""):
@@ -2958,6 +3354,34 @@ class Handler(BaseHTTPRequestHandler):
         if (path.startswith("/agent/keys") or path.startswith("/agent/telegram") or path.startswith("/agent/mcp")) and not self._this_pc():
             self._send_json(403, {"ok": False, "error": "ключовете се управляват само от този компютър"})
             return
+        if path.startswith("/agent/turbo/"):
+            _tb_g = _pro_turbo()
+            if _tb_g is None:
+                self._send_json(403, {"ok": False, "pro_required": True, "error": "VISION AIgent Pro"})
+                return
+            self._send_json(*_tb_g.handle("GET", path, None, parse_qs(urlparse(self.path).query)))
+            return
+        if path == "/agent/behavior":
+            _bh_g = _pro_behavior()
+            if _bh_g is None:
+                self._send_json(403, {"ok": False, "pro_required": True, "error": "VISION AIgent Pro"})
+                return
+            d = _bh_g.load()
+            self._send_json(200, {"ok": True, "rules": d.get("rules", []), "archive": d.get("archive", [])})
+            return
+        if path == "/pro/features":
+            ui = pro_license.features_ui()
+            if ui is None:
+                self._send_json(404, {"ok": False, "pro_required": True})
+                return
+            data = ui.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if path.startswith("/agent/"):
             res = agent.handle("GET", path, None, parse_qs(urlparse(self.path).query))
             self._send_json(*res)
@@ -2989,6 +3413,48 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.send_response(204)
             self.end_headers()
+            return
+        if path.startswith("/turbo-preview/") or path == "/turbo-browser-shot.png":
+            _tb_p = _pro_turbo()
+            if _tb_p is None:
+                self._send_json(403, {"ok": False, "pro_required": True, "error": "VISION AIgent Pro"})
+                return
+        if path.startswith("/turbo-preview/"):
+            # Safe static route for the TURBO preview panel (TURBO work folder only).
+            from urllib.parse import unquote
+            rel = unquote(path[len("/turbo-preview/"):])
+            target = _tb_p._safe_work_path(rel)
+            if target is None or not target.is_file():
+                self._send_json(404, {"error": {"message": "няма такъв файл"}})
+                return
+            mime = {".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+                    ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png",
+                    ".jpg": "image/jpeg", ".ico": "image/x-icon", ".webp": "image/webp", ".mp3": "audio/mpeg", ".wav": "audio/wav"}.get(target.suffix.lower(), "application/octet-stream")
+            data = target.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", "sandbox allow-scripts allow-forms allow-modals allow-pointer-lock")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if path == "/turbo-browser-shot.png":
+            shot = _tb_p.BROWSER_DIR / "live.jpg"
+            ctype = "image/jpeg"
+            if not shot.is_file():
+                shot = _tb_p.BROWSER_DIR / "last.png"
+                ctype = "image/png"
+            if not shot.is_file():
+                self._send_json(404, {"error": {"message": "няма снимка"}})
+                return
+            data = shot.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
             return
         if path.startswith("/static/"):
             rel = path[len("/static/"):].lstrip("/")
@@ -3137,6 +3603,34 @@ class Handler(BaseHTTPRequestHandler):
             if (path.startswith("/agent/keys") or path.startswith("/agent/telegram") or path.startswith("/agent/mcp")
                     or path.startswith("/agent/voice/key")) and not self._this_pc():
                 self._send_json(403, {"ok": False, "error": "ключовете се управляват само от този компютър"})
+                return
+            if path.startswith("/agent/turbo/"):
+                _tb_g = _pro_turbo()
+                if _tb_g is None:
+                    self._send_json(403, {"ok": False, "pro_required": True, "error": "VISION AIgent Pro"})
+                    return
+                self._send_json(*_tb_g.handle("POST", path, abody if isinstance(abody, dict) else {}))
+                return
+            if path.startswith("/agent/behavior/"):
+                _bh_g = _pro_behavior()
+                if _bh_g is None:
+                    self._send_json(403, {"ok": False, "pro_required": True, "error": "VISION AIgent Pro"})
+                    return
+                b = abody if isinstance(abody, dict) else {}
+                rid = str(b.get("id") or "")
+                res = None
+                if path == "/agent/behavior/edit":
+                    txt = str(b.get("text") or "")
+                    if _bh_g.is_unsafe(txt):
+                        self._send_json(400, {"ok": False, "error": "Правилото би изключило предпазни мерки или разрешения."})
+                        return
+                    res = _bh_g.edit_rule(rid, txt)
+                elif path == "/agent/behavior/archive":
+                    res = _bh_g.archive_rule(rid)
+                elif path == "/agent/behavior/restore":
+                    res = _bh_g.restore_rule(rid)
+                d = _bh_g.load()
+                self._send_json(200 if res else 404, {"ok": bool(res), "rules": d.get("rules", []), "archive": d.get("archive", [])})
                 return
             res = agent.handle("POST", path, abody if isinstance(abody, dict) else {})
             self._send_json(*res)
