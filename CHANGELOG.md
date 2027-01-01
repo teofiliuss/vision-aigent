@@ -2,6 +2,10 @@
 
 © 2026 Сашо Ламбрев Николов — VISION AIgent
 
+## 1.3.1 — 01.01.2027
+- Вградени настройки за покупка и активиране на VISION AIgent Pro чрез Polar; автоматични Pro обновления от сървъра за обновления.
+- Built-in settings for purchasing and activating VISION AIgent Pro through Polar; automatic Pro updates from the update server.
+
 ## 1.3.0 — 31.12.2026
 - VISION AIgent Pro се купува и активира чрез Polar, който е официалният продавач (merchant of record): до 3 активации на ключ и ясни съобщения при грешки в лиценза.
 - VISION AIgent Pro is purchased and activated through Polar, the merchant of record: up to 3 activations per key and clear license error messages.

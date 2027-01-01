@@ -154,12 +154,10 @@ def _feedback_license_hash() -> str:
         return ""
 
 def _feedback_update_url() -> str:
-    path = HERE / "pro-config.json"
     try:
-        if path.exists():
-            url = str(json.loads(path.read_text(encoding="utf-8")).get("update_url") or "").strip()
-            if url.startswith("https://"):
-                return url.rstrip("/")
+        url = str(pro_license.load_config().get("update_url") or "").strip()
+        if url.startswith("https://"):
+            return url.rstrip("/")
     except Exception:
         pass
     return ""

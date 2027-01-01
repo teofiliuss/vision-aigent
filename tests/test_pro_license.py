@@ -269,10 +269,30 @@ class PolarLicenseTests(unittest.TestCase):
         self.assertFalse(pl.pro_active()[0])
 
     def test_placeholders_disable_activation_and_checkout(self):
-        pl.CONFIG_PATH.unlink()
+        pl.CONFIG_PATH.write_text(json.dumps({
+            "polar_organization_id": "",
+            "polar_benefit_id": "",
+            "polar_checkout_url": "",
+        }), encoding="utf-8")
         self.assertEqual(pl.activate(KEY)["error_code"], "config")
         self.assertEqual(pl.status()["buy_url"], "")
         self.assertEqual(self.requests, [])
+
+    def test_shipped_defaults_work_without_local_config(self):
+        pl.CONFIG_PATH.unlink()
+        shipped = json.loads((Path(__file__).resolve().parents[1] / "pro-config.example.json").read_text(encoding="utf-8"))
+        self.assertEqual(pl._uuid(pl.DEFAULT_PRO_CONFIG["polar_organization_id"]), pl.DEFAULT_PRO_CONFIG["polar_organization_id"])
+        self.assertTrue(pl._configured(pl.load_config()))
+        for k, v in pl.DEFAULT_PRO_CONFIG.items():
+            self.assertEqual(shipped[k], v)
+        self.assertEqual(pl.status()["buy_url"], pl.DEFAULT_PRO_CONFIG["polar_checkout_url"])
+        pl.CONFIG_PATH.write_text(json.dumps({
+            "polar_organization_id": "PASTE_POLAR_ORGANIZATION_ID_HERE",
+            "polar_benefit_id": "PASTE_POLAR_BENEFIT_ID_HERE",
+            "polar_checkout_url": "https://buy.polar.sh/PASTE_POLAR_CHECKOUT_LINK_HERE",
+        }), encoding="utf-8")
+        self.assertEqual(pl.load_config()["polar_organization_id"], pl.DEFAULT_PRO_CONFIG["polar_organization_id"])
+        self.assertEqual(pl.status()["buy_url"], pl.DEFAULT_PRO_CONFIG["polar_checkout_url"])
 
     def test_legacy_config_is_ignored(self):
         legacy = {

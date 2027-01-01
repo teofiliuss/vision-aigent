@@ -49,12 +49,12 @@ MAX_BUNDLE_BYTES = 5 * 1024 * 1024
 USER_AGENT = "VisionAIChat-Pro/1.0"
 
 DEFAULT_PRO_CONFIG = {
-    "polar_organization_id": "PASTE_POLAR_ORGANIZATION_ID_HERE",
-    "polar_benefit_id": "PASTE_POLAR_BENEFIT_ID_HERE",
-    "polar_checkout_url": "https://buy.polar.sh/PASTE_POLAR_CHECKOUT_LINK_HERE",
+    "polar_organization_id": "4493b113-0e99-4c33-9d4d-fe5dce2e1968",
+    "polar_benefit_id": "04a42437-8258-4a03-a672-1673a246d90d",
+    "polar_checkout_url": "https://buy.polar.sh/polar_cl_YAaMU7pdYhQojApQJ8LDRA8qdigfXgrHWsFeb00nGv1",
     "polar_api_base": POLAR_BASE,
     # Адрес на Cloudflare Worker за Pro обновления. Празно = без автоматични Pro обновления.
-    "update_url": "",
+    "update_url": "https://vision-pro-updates.tomorrowdynamics.workers.dev",
     "grace_days": GRACE_DAYS,
 }
 
@@ -103,7 +103,13 @@ def load_config() -> dict:
     cfg = dict(DEFAULT_PRO_CONFIG)
     for p in (CONFIG_EXAMPLE, CONFIG_PATH):
         if p.exists():
-            cfg.update({k: v for k, v in _read_json(p).items() if k in DEFAULT_PRO_CONFIG})
+            data = {k: v for k, v in _read_json(p).items() if k in DEFAULT_PRO_CONFIG}
+            # Ignore placeholders left in configs copied from version 1.3.0.
+            for k in ("polar_organization_id", "polar_benefit_id", "polar_checkout_url"):
+                v = data.get(k)
+                if isinstance(v, str) and re.search(r"PASTE_POLAR_(ORGANIZATION_ID|BENEFIT_ID|CHECKOUT_LINK)_HERE", v):
+                    del data[k]
+            cfg.update(data)
     try:
         cfg["grace_days"] = max(0, min(60, int(cfg.get("grace_days") or GRACE_DAYS)))
     except Exception:

@@ -1,9 +1,9 @@
 {
-  "_comment": "VISION AIgent Pro настройки за Polar. Копирайте като pro-config.json и попълнете. / Copy to pro-config.json and fill in. Polar API: https://api.polar.sh (production), https://sandbox-api.polar.sh (sandbox).",
-  "polar_organization_id": "PASTE_POLAR_ORGANIZATION_ID_HERE",
-  "polar_benefit_id": "PASTE_POLAR_BENEFIT_ID_HERE",
-  "polar_checkout_url": "https://buy.polar.sh/PASTE_POLAR_CHECKOUT_LINK_HERE",
+  "_comment": "VISION AIgent Pro настройки за Polar. Не е нужно копиране: тези стойности са вградени. За промяна копирайте като pro-config.json. / Not required: these are the built-in defaults. Copy to pro-config.json only to override them. Polar API: https://api.polar.sh (production), https://sandbox-api.polar.sh (sandbox).",
+  "polar_organization_id": "4493b113-0e99-4c33-9d4d-fe5dce2e1968",
+  "polar_benefit_id": "04a42437-8258-4a03-a672-1673a246d90d",
+  "polar_checkout_url": "https://buy.polar.sh/polar_cl_YAaMU7pdYhQojApQJ8LDRA8qdigfXgrHWsFeb00nGv1",
   "polar_api_base": "https://api.polar.sh",
-  "update_url": "",
+  "update_url": "https://vision-pro-updates.tomorrowdynamics.workers.dev",
   "grace_days": 14
 }
