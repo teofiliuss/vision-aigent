@@ -2,6 +2,10 @@
 
 © 2026 Сашо Ламбрев Николов — VISION AIgent
 
+## 1.4.2 — 02.01.2027
+- Пълният пробен период на VISION AIgent Pro вече е 3 дни (72 часа) от първото пускане вместо 24 часа. Вече започнатите пробни периоди също се удължават до 72 часа от първоначалното начало, включително ако предишните 24 часа са изтекли, но не са минали 72 часа. Началото на пробния период не се нулира.
+- The full VISION AIgent Pro trial now lasts 3 days (72 hours) from the first launch, instead of 24 hours. Trials that have already started are also extended to 72 hours from their original start, including trials whose previous 24 hours expired but which started less than 72 hours ago. The trial start is not reset.
+
 ## 1.4.1 — 01.01.2027
 - Изданието за изтегляне включва модула VISION AIgent Pro 1.4.1, така че нова инсталация получава пълния 24-часов пробен период: живо лице, TURBO, автоматичен избор на режим, дълбоко мислене и правила за поведение. Модулът Pro остава затворен (pro/LICENSE-PRO.txt) и след пробния период изисква ключ.
 - Обновяването на основната програма добавя включения модул Pro само ако липсва или е по-стар; по-нов модул от сървъра за Pro обновления не се заменя.

@@ -333,11 +333,36 @@ class PolarLicenseTests(unittest.TestCase):
         self.assertEqual(self.requests, [])
 
     def test_trial_unchanged(self):
-        self.assertEqual(pl.TRIAL_SECONDS, 86400)
+        self.assertEqual(pl.TRIAL_SECONDS, 72 * 3600)
         self.assertTrue(pl.trial_state()["trial_active"])
         self.assertTrue(all(p.exists() for p in self.trials))
-        self.now += 86400
+        self.now += 72 * 3600
         self.assertTrue(pl.trial_state()["trial_expired"])
+
+    def test_trial_active_at_71_hours_refused_at_73_hours(self):
+        start = self.now
+        self.assertTrue(pl.trial_state()["trial_active"])
+        self.now = start + 71 * 3600
+        st = pl.trial_state()
+        self.assertTrue(st["trial_active"])
+        self.assertEqual(st["trial_hours_left"], 1.0)
+        self.assertTrue(pl.features_allowed())
+        self.now = start + 73 * 3600
+        self.assertTrue(pl.trial_state()["trial_expired"])
+        self.assertFalse(pl.features_allowed())
+
+    def test_previous_24_hour_trials_extend_from_original_start(self):
+        start = self.now
+        for p in self.trials:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps({"t": start, "v": 1}), encoding="utf-8")
+        for hours, active in ((10, True), (25, True), (71, True), (73, False)):
+            self.now = start + hours * 3600
+            st = pl.trial_state()
+            self.assertEqual(st["trial_active"], active)
+            self.assertEqual(pl.features_allowed(), active)
+            for p in self.trials:
+                self.assertEqual(json.loads(p.read_text(encoding="utf-8"))["t"], start)
 
     def test_retired_api_version_retries_current(self):
         self.queue.extend([(404, {"detail": "Not Found"}), (200, activation())])

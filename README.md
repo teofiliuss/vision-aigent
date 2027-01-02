@@ -125,24 +125,24 @@ License: [GNU AGPL-3.0](LICENSE), with an [additional permission](LICENSE-EXCEPT
 
 Тази версия не включва edge-tts и търсенето ddgs. Четенето на глас е през ElevenLabs с ваш ключ или през гласа на браузъра. YouTube плъгинът е изключен по подразбиране; включете го само ако искате, и имайте предвид условията на YouTube.
 
-Анимираното лице е включено през първите 24 часа от първото пускане. След това лицето остава неподвижно, докато не се активира VISION AIgent Pro. Пробният период ползва същия Pro модул, който трябва да е в папка `pro/` или да може да се изтегли.
+Анимираното лице е включено през първите 3 дни (72 часа) от първото пускане. След това лицето остава неподвижно, докато не се активира VISION AIgent Pro. Пробният период ползва същия Pro модул, който трябва да е в папка `pro/` или да може да се изтегли.
 
 ## Distributed edition
 
 This edition does not include edge-tts or ddgs search. Speech uses ElevenLabs with your own key, or the browser voice. The YouTube plugin is off by default and is optional.
 
-The animated face is available for 24 hours from the first launch. After that the face stays still until VISION AIgent Pro is activated. The trial uses the same Pro module, which must be present in `pro/` or downloadable.
+The animated face is available for 3 days (72 hours) from the first launch. After that the face stays still until VISION AIgent Pro is activated. The trial uses the same Pro module, which must be present in `pro/` or downloadable.
 
 В **Настройки → Вашето име** можете по желание да въведете името си. Ако полето е празно, Вижън се обръща към вас неутрално.
 
 ## TURBO (VISION AIgent Pro)
 
-TURBO е част от VISION AIgent Pro и работи при активен Pro ключ или през 24-часовия пробен период. Изданието за изтегляне включва модула Pro в папка `pro/`, така че новата инсталация получава пълния пробен период. Модулът Pro е затворен и е под LICENSE-PRO.txt; след пробния период изисква ключ.
+TURBO е част от VISION AIgent Pro и работи при активен Pro ключ или през 72-часовия (3-дневен) пробен период. Изданието за изтегляне включва модула Pro в папка `pro/`, така че новата инсталация получава пълния пробен период. Модулът Pro е затворен и е под LICENSE-PRO.txt; след пробния период изисква ключ.
 
 При първото пускане на TURBO, ако липсват нужните компоненти, TURBO показва карта с въпрос за разрешение. След „Разреши“ изтегля преносим Node.js от nodejs.org (проверен с официалния SHASUMS256), двигателя DeepSeek Harness `@deepseek-ai/dsh 0.4.0-rc.2` и `playwright-core` само в папката `turbo-data/` на приложението. Не са нужни администраторски права и системният PATH не се променя. Браузърът на TURBO използва Microsoft Edge. Напредъкът се вижда в панела на TURBO; при грешка има бутон „Опитай отново“. Windows, macOS и Linux се поддържат; на macOS и Linux трябва да е инсталиран Microsoft Edge.
 
 ## TURBO (VISION AIgent Pro)
 
-TURBO is part of VISION AIgent Pro and works with an active Pro key or during the 24-hour trial. The download includes the Pro module in the `pro/` folder, so a new installation gets the full trial. The Pro module is closed source under LICENSE-PRO.txt and requires a key after the trial.
+TURBO is part of VISION AIgent Pro and works with an active Pro key or during the 3-day (72-hour) trial. The download includes the Pro module in the `pro/` folder, so a new installation gets the full trial. The Pro module is closed source under LICENSE-PRO.txt and requires a key after the trial.
 
 On the first TURBO run, if required components are missing, TURBO shows a permission card. After "Allow" it downloads a portable Node.js from nodejs.org (verified with the official SHASUMS256), the DeepSeek Harness engine `@deepseek-ai/dsh 0.4.0-rc.2` and `playwright-core`, only into the app's `turbo-data/` folder. No administrator rights are needed and the system PATH is not changed. The TURBO browser uses Microsoft Edge. Progress is shown in the TURBO panel; if setup fails, a "Try again" button is shown. Windows, macOS and Linux are supported; on macOS and Linux Microsoft Edge must be installed.

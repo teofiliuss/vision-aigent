@@ -2555,7 +2555,7 @@ def default_cloud_model() -> str:
     return m if agent.is_cloud(m) and not agent.local_provider(m) else "gemini/gemini-3.5-flash-lite"
 
 
-# ── VISION AIgent Pro 1.4.0 features (loaded from the Pro module; active license or 24h trial) ──
+# ── VISION AIgent Pro 1.4.0 features (loaded from the Pro module; active license or 72h trial) ──
 def _pro_turbo():
     try:
         return pro_license.feature_module("turbo")

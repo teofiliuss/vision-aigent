@@ -460,10 +460,10 @@ def deactivate() -> dict:
     return st
 
 
-# ── 24-часов пробен период на анимираното лице ─────────────────────────────
+# ── 72-часов (3 дни) пробен период на анимираното лице ─────────────────────────────
 # Първото пускане се записва на две места. Ако едното липсва, се възстановява от другото.
 # Ако и двете съществуват, важи по-ранният момент. Нулирането е възможно, но не е тривиално.
-TRIAL_SECONDS = 24 * 3600
+TRIAL_SECONDS = 72 * 3600
 
 def _trial_paths() -> list[Path]:
     paths = [HERE / "agent" / ".vf-session"]
@@ -493,7 +493,7 @@ def _write_trial_ts(path: Path, ts: float) -> None:
         pass
 
 def trial_state() -> dict:
-    """Записва първото пускане и връща състоянието на 24-часовия пробен период."""
+    """Записва първото пускане и връща състоянието на 72-часовия пробен период."""
     with _LOCK:
         paths = _trial_paths()
         found = [(p, _read_trial_ts(p)) for p in paths]
@@ -597,7 +597,7 @@ def animation_allowed() -> bool:
 
 
 def bundle_path() -> Path | None:
-    """Pro bundle is served for an active license, and during the 24-hour trial."""
+    """Pro bundle is served for an active license, and during the 72-hour trial."""
     if animation_allowed() and bundle_info()["available"]:
         return PRO_BUNDLE
     return None
@@ -697,7 +697,7 @@ def start_background() -> None:
 
 # ── Pro функции 1.4.0 (TURBO, автоматичен избор, дълбоко мислене, правила за поведение) ──
 # Доставят се вътре в pro/vision-pro.js като base64 ZIP между маркерите по-долу.
-# Разархивират се в pro/modules/ и се зареждат само при активен Pro лиценз ИЛИ активен 24-часов пробен период.
+# Разархивират се в pro/modules/ и се зареждат само при активен Pro лиценз ИЛИ активен 72-часов пробен период.
 PRO_MODULES = PRO_DIR / "modules"
 PAYLOAD_BEGIN = "/*VISION_PRO_PAYLOAD_V1"
 PAYLOAD_END = "VISION_PRO_PAYLOAD_END*/"
@@ -706,7 +706,7 @@ _FEATURES_LOCK = threading.RLock()
 
 
 def features_allowed() -> bool:
-    """True for a valid Pro license and, exactly the same, during the 24-hour trial."""
+    """True for a valid Pro license and, exactly the same, during the 72-hour trial."""
     return bool(animation_allowed())
 
 
